@@ -1,0 +1,7 @@
+Professor's notes for later:
+
+- Add light mode. Change the colors to green and white, since that is how academic sites usually look, then add dark mode. Follow ISO UX standards.
+- Add a specific view of the page. Do not do this part yet; I will ask my groupmate about it.
+- Add bulk upload and download.
+- Add a calendar for memorandum schedules.
+- Add graphs for data visualization.
