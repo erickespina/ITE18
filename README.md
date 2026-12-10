@@ -24,6 +24,10 @@ The interaction uses clear labels, keyboard focus states, simple feedback, and r
 
 The app stores demo accounts, file details, uploads, theme, and memorandum reminders only in the current browser. It has no server or shared account system. Use made-up demo details; do not enter real passwords or private student information. Sample file rows do not include document attachments.
 
+## Backend integration scaffold
+
+The frontend includes an opt-in typed Laravel API client and a proposed route/data contract in `BACKEND_INTEGRATION.md`. No backend routes or database code are included, and the UI continues to use browser storage until the backend team confirms the contract and the Vue screens are explicitly wired to it. Set `NUXT_PUBLIC_API_BASE` and `NUXT_PUBLIC_API_PREFIX` in a local `.env` only when the API is ready. See `.env.example` for the local URL format.
+
 ## Production build
 
 ```powershell
