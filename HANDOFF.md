@@ -17,7 +17,7 @@ Keep this file as the running handoff for the Northfield School Files final proj
 - The workspace includes file search, file type filtering, sorting, List/Tiles view, folders, uploads/downloads, bulk actions, Trash, a memo calendar with upcoming events, charts, Help, and Settings.
 - The Accounts page is admin-only and groups accounts as Pending approval, Active, Inactive, and Denied requests. Pending requests can be approved as Teacher or Admin, or denied; denied requests can be returned to Pending approval.
 - The first account created becomes the Admin only as a local demo bootstrap. Later registration forms accept a school email and submit a pending request without a role picker. An existing Admin assigns Teacher or Admin during review. There is no Student role in the current app.
-- The login form offers Teacher and Admin choices, then checks that the selected choice matches the role saved on the account. Choosing Admin does not grant Admin rights.
+- The login form has no Teacher/Admin selector. Sign-in finds the account by email and uses its saved role for access; users do not choose or gain a role on the login screen.
 - Demo passwords are hashed in the browser, but browser storage and client-side checks do not provide production security. Never use real passwords or sensitive student records in this demo.
 
 ## Recent work and verification
@@ -128,3 +128,141 @@ Reuse existing `form_types` and `form_fields` to define form templates; `file_de
 - Client sends cookie credentials, forwards an available XSRF cookie on mutations, normalizes HTTP/validation errors, and includes a Sanctum CSRF preparation helper. It does not store access tokens.
 - Added `BACKEND_INTEGRATION.md` with proposed endpoints, response envelope, ERD alignment, integration steps, and important mapping mismatches. Current Vue pages still use browser storage and are not switched to the API; the backend team must confirm routes and response DTOs before wiring each feature.
 - No Laravel/server routes, migrations, or database code were created. `pnpm.cmd run build` completed successfully. The scaffold and pending project account-registration changes were committed as `8f4e0aa` (`Prepare frontend for backend integration`) and pushed to `origin/main`.
+
+### 2026-12-11 — Inspected sibling backend API
+
+- Located the backend at `C:\Codex\ITE18\Final\Projects\ite_18_backend-main\ite_18_backend-main`; it is NestJS, not Laravel. Its global prefix is `/api`, default port is 3000, and auth uses JWT bearer tokens.
+- Actual endpoint families: health; login/me/change-password; admin user CRUD; school-form file-record CRUD; student CRUD with parent/guardian routes; form types/fields; lookup tables; admin activity logs.
+- No endpoints were found for public registration/account approval, memo calendar, folders, binary file upload/download, trash/restore, bulk actions, or analytics.
+- Backend `files` are form records with `formTypeId`, `schoolYear`, grade/section, and `details`; they are not the document-upload records represented by the Nuxt frontend. Backend users lack display name/status fields.
+- Response success envelope is `{status:"success",data,...}`; errors use `{status:"error",message,errors?}`, with validation errors as `{field,message}` arrays. The current frontend API client expects Laravel-style routes and does not send bearer JWT, so it must be adapted before connecting.
+- Port 3000 conflicts with Nuxt's default port; run one side on a different port and set CORS origin to the actual frontend origin.
+- Updated `BACKEND_INTEGRATION.md` with the actual route inventory and compatibility gaps. No backend or frontend API wiring was changed; no tests/build run for this read-only endpoint review.
+
+### 2026-12-10 — Simplified sign-in
+
+- Removed the Teacher/Admin choice from the sign-in screen so staff do not have to identify their role before logging in.
+- Sign-in now looks up the account and authenticates against its saved credentials and status; permissions still come from the account's saved role.
+- No build or browser check was run for this change. Git status was not checked during this update.
+
+### 2026-12-11 — Adapted frontend API scaffold for NestJS
+
+- Replaced the Laravel/Sanctum proposal in the frontend API scaffold with the actual sibling NestJS contract (`/api`, camelCase DTOs, JWT bearer authentication, and Nest success/error envelopes).
+- Rebuilt `app/utils/backend-api.ts` around existing backend routes for login/current user/password, admin users, school-form records, students and parents/guardians, form types/fields, lookups, activity logs, and health. The client stores its JWT in the current browser session; logout clears the local token because the API has no logout endpoint.
+- Changed the default API prefix to `/api`; updated `.env.example`, README, and `BACKEND_INTEGRATION.md` with local setup guidance (run backend on port 3001, allow CORS from Nuxt at port 3000).
+- Explicitly documented API gaps: no public registration/account approval, memo, folder, binary document storage, bulk action, Trash/restore, or analytics routes. Nest `/files` means school-form records and cannot safely stand in for uploaded document files.
+- The existing Vue pages remain on browser-local demo storage; setting the API URL does not connect them. No backend files were changed.
+- `pnpm.cmd run build` completed successfully on 2026-12-11. No separate tests were run.
+- Current working tree has local changes in the client/config/docs and the existing `app/pages/index.vue` change; this NestJS adaptation has not been committed or pushed.
+
+### 2026-12-11 — Connected matching frontend screens to NestJS
+
+- Wired the sign-in page to `POST /api/auth/login`, restored an existing session through `GET /api/auth/me`, and connected sign-out to local JWT clearing (the server has no logout route). The JWT remains in `sessionStorage`, not local storage.
+- Connected Settings password change to `PUT /api/auth/password`.
+- Connected the Admin Accounts screen to `GET /api/users`; added an Admin-only form that creates users through `POST /api/users`. Server accounts are shown as active because the API has no pending/inactive/denied states. Public registration and approval controls are hidden in API mode because no such server endpoints exist.
+- Set the default API origin to `http://127.0.0.1:3001`, while preserving browser-demo mode by setting `NUXT_PUBLIC_API_BASE=`. Added an in-app note that uploaded documents and memorandum records remain local because NestJS has no matching routes/data models.
+- Updated `BACKEND_INTEGRATION.md` and README to describe actual screen connections and the required backend port/CORS settings (`PORT=3001`, `CORS_ORIGIN=http://localhost:3000`). No backend files were changed.
+- `pnpm.cmd run build` completed successfully. A read-only health request to `http://127.0.0.1:3001/api/health` was refused because the NestJS server is not currently listening there; live API sign-in/list/create could not be exercised until the backend is started and configured with its database.
+- Changes are local and not committed or pushed.
+
+### 2026-12-11 — Clarified API connection failures
+
+- Read-only health checks to localhost ports 3000 and 3001 both failed with connection refused; the NestJS backend is not currently listening locally.
+- Improved API error handling so a refused/network request names the configured API URL, backend port, and CORS origin to check. HTTP 503 now explains that the API is reachable but its database is unavailable.
+- No backend settings were changed. `pnpm.cmd run build` completed successfully after the error-message update.
+
+### 2026-12-11 — Added Student Forms and student workflow
+
+- Selected the second title from the provided choices: **Student School Forms File Management System**. Updated the Nuxt document title, login heading, and sidebar subtitle.
+- Added Student Forms and Students navigation. API sign-in and restored sessions now land on Student Forms.
+- Added `app/components/StudentFormsWorkspace.vue`: Teachers/Admins can list and add students through `/api/students` and lookup routes; create Student Form records by choosing a backend form type, school year, grade/section, student, and its dynamic fields; view saved record details; Admins can add fields with data type/required settings through the existing form-field route.
+- Connected the module to form types, form fields, school-form record list/create/detail endpoints. The backend `/files` contract is used for structured form records, not for binary document uploads. Existing uploaded-document manager, memo calendar, folders, Trash, and chart data remain local because those APIs are absent.
+- Hid the unrelated document search and memo-calendar preview while in Students/Student Forms views. Added integration notes describing the new screen-to-endpoint connections.
+- `pnpm.cmd run build` completed successfully after the title and CSS visibility adjustments. `GET http://127.0.0.1:3001/api/health` was refused because NestJS is still not running locally, so the Student Forms calls could not be exercised against a live DB. No backend files changed.
+
+### 2026-12-11 — Checked for an existing backend account
+
+- Interpreted the screenshot: it is Command Prompt (`cmd.exe`), where `$env:PORT="3001"` is not valid PowerShell syntax. For CMD, use `set PORT=3001` and `set CORS_ORIGIN=http://localhost:3000` before starting NestJS; PowerShell uses `$env:PORT="3001"`.
+- Checked backend setup without printing secret values: there is no `.env` in the backend or its parent project directories, no `DATABASE_URL`/`JWT_SECRET` in this process, no backend `node_modules`, no local PostgreSQL/Docker service, and localhost port 5432 does not accept connections. So the live database cannot be queried from this machine as currently configured.
+- `database/seed.sql` documents seeded test accounts (`admin01` and `t_santos`) and passwords, but this only proves the seed script defines them. It does not prove `seed.sql` has been applied to the actual DB. Backend login expects `username`, not email.
+- No backend or database files were changed.
+
+### 2026-12-11 — Rechecked ERD tables against Student Forms frontend
+
+- Reopened and visually reviewed all three pages of `Untitled-1.pdf` (the dbdiagram ERD), then compared the tables and relationships against the sibling NestJS `database/schema.sql`, DTOs, entity models, service validation, and `app/components/StudentFormsWorkspace.vue`.
+- Confirmed the ERD/backend table model is represented in the connected Student Forms feature: students use `student` plus lookup tables (`gender`, `mother_tongue`, `religion`, `remarks`) and optional `parents`/`guardian`; form templates use `form_types`/`form_fields`; saved form records use `files`/`file_details`; ownership and audit data use `users`/`activity_logs`. The `files` table in this backend stores form records, not uploaded binary documents.
+- Corrected the frontend to allow the ERD/API’s nullable `file_details.student_id` for SF7 entries, while continuing to require a student for other form types. Added browser-side checks matching API school-year format and consecutive-year rules, required values, text-length and number/decimal/date value formats, and prevented future student birth dates. The student/profile input limits already matched the DTO schema.
+- The schema deliberately allows only one parents row and one guardian row per student; each is optional and cascading. The frontend’s optional parent/guardian sections match that relationship.
+- `pnpm.cmd run build` completed successfully after these changes. The NestJS API/database are still not running/configured locally, so the frontend changes were verified by production build and static comparison, not live database requests.
+- No backend or ERD files were changed. Changes are local and not committed or pushed.
+
+### 2026-12-11 — Created an independently configured frontend copy
+
+- Copied the frontend into `C:\Codex\ITE18\Final\Projects\student-components-configured` so the separate copy can be run and continued independently from `student-components`.
+- Copied all project source, Nuxt config, API client/types, docs, and `Teach_Rec.txt`. Left generated/dependency/repository directories (`.git`, `node_modules`, `.nuxt`, `.output`, and temporary PDF renders) out of the initial copy; then installed the locked dependencies into the copy.
+- Changed only the copy’s package name to `student-components-configured`, added its ignored local `.env` from `.env.example` pointing to `http://127.0.0.1:3001/api`, and updated its README with copy-specific run instructions and the distinction between browser-local demo data and backend-backed student/form features.
+- `pnpm.cmd install` completed successfully using the local package store after an offline attempt showed one missing cached package. `pnpm.cmd run build` then completed successfully in the copied project.
+- The backend is still not running/configured in this workspace, so API-backed login and database operations have not been exercised. No backend source or database was changed. The new copy has no Git metadata and is not committed or pushed.
+
+### 2026-12-11 — Fixed the Command Prompt run instructions
+
+- The user’s screenshot showed `pnpm dev` failed because Windows Command Prompt could not find a global `pnpm` command. The copied project itself has a working local Nuxt CLI and its dependencies are installed.
+- Added `run-dev.cmd` to launch `node_modules\\.bin\\nuxt.cmd dev` from the copy directory without relying on `pnpm` being on PATH. Updated the copy README to use this launcher and explain the fallback dependency-install step.
+- The production build in this copy had already passed; the launcher only wraps that installed local Nuxt CLI. It does not alter the original frontend or install global tools.
+- Confirmed `cmd.exe /d /c run-dev.cmd` launches the local Nuxt CLI. In this workspace, Nuxt reported port 3000 was occupied and selected 3001, which would overlap the configured NestJS API port. Stopped the dev process started for this check and updated the README to explain freeing port 3000 before running both services together. Do not kill an unidentified process; stop the old frontend from its own terminal with Ctrl+C.
+
+### 2026-12-11 — Explained how to start the NestJS backend
+
+- Checked `C:\Codex\ITE18\Final\Projects\ite_18_backend-main\ite_18_backend-main`. Its `package.json` defines `npm run start:dev` for watch-mode startup. In the supplied screenshot, `npm install` had been entered but had not yet returned to the CMD prompt; wait for it to complete before entering the next command.
+- The backend requires `DATABASE_URL` and a `JWT_SECRET` of at least 32 characters at startup. This checkout currently has neither `.env` nor `.env.example` despite the validation error text recommending that template. Do not use the frontend `.env` as backend configuration.
+- The backend uses PostgreSQL and expects a prepared database. For a brand-new local development database only, apply `database/schema.sql` followed by `database/seed.sql`. For a team/shared database, use the DB URL and setup instructions from the backend teammate; do not reapply schema/seed to an existing database without their confirmation.
+- To connect to the copied Nuxt frontend, start the API on port 3001 and set CORS origin to `http://localhost:3000`. CMD uses `set "PORT=3001"` and `set "CORS_ORIGIN=http://localhost:3000"`; `$env:...` is PowerShell syntax and does not work in CMD.
+- No backend source, environment file, or database was changed. Local PostgreSQL availability and the current `npm install` process could not be confirmed from this check; a live backend/API/database connection is not confirmed.
+
+### 2026-12-11 — Prepared backend local setup files
+
+- Added the missing backend `.env.example` with development defaults for port 3001 and CORS origin `http://localhost:3000`, plus clearly marked placeholders for PostgreSQL `DATABASE_URL` and a private 32+ character `JWT_SECRET`. The actual `.env` remains ignored and must be created locally with real values.
+- Updated the backend environment-validation error to point to the now-existing template, and added Windows CMD setup/run instructions to the backend README, including safe schema/seed order for an empty local database and health/Swagger URLs.
+- Confirmed this environment still has no PostgreSQL listener at `127.0.0.1:5432`; the required `@nestjs/core`, `typeorm`, and Nest CLI files were also absent while the user’s `npm install` was underway. Did not run another install concurrently or create a database.
+- The backend cannot fully start until npm install completes and a real PostgreSQL database URL plus JWT secret are placed in the ignored backend `.env`. No real credentials or database changes were created. Changes are local and not committed/pushed.
+- Updated backend `src/config/env.validation.ts` so copying the example without replacing its password/secret placeholders fails with a clear configuration message instead of silently using the example JWT secret. Replaced the generic starter-description line in the backend README with the project's actual purpose.
+
+### 2026-12-11 — Clarified interrupted backend dependency install
+
+- The user’s screenshot showed `npm run start:dev` ran before `npm install` had completed, so npm could not find the local Nest CLI (`nest is not recognized`). They then re-ran `npm install`.
+- Checked the backend folder: `node_modules/.bin/nest.cmd`, `@nestjs/cli`, `@nestjs/core`, and TypeORM were still absent at check time. This confirms the dependency installation needs to finish before starting the API. The existing backend `.env` was not read or printed; user should keep their local connection string and JWT secret private.
+- Once `npm install` returns to the prompt successfully, run `npm run start:dev`. The remaining DB prerequisites are a valid PostgreSQL URL in the backend `.env` and a reachable database on that URL. No backend install was run concurrently and no secrets/database were changed.
+
+### 2026-12-11 — Connected guidance to the deployed API workflow
+
+- The user clarified that the backend team already deployed the API, so local NestJS installation/startup is not required for connecting the frontend.
+- Checked frontend copy `.env`: it still targets `http://127.0.0.1:3001` with the `/api` prefix. The API helper appends this prefix. Searched the backend source/docs and Postman folders (excluding dependencies); no deployed public API URL is saved in the checked project files.
+- Added instructions to `BACKEND_INTEGRATION.md` and README explaining to set `NUXT_PUBLIC_API_BASE` to the deployed API host without `/api`, keep `NUXT_PUBLIC_API_PREFIX=/api`, restart Nuxt, and configure the backend's deployed CORS allowlist for the actual frontend origin (the exact localhost port Nuxt prints, or the deployed site origin).
+- At the latest check, the previously interrupted `npm install` had completed (local Nest CLI/core and TypeORM files now exist), but the frontend still cannot target the deployed API until its public URL is provided. No local backend was started and no credentials were inspected or changed.
+
+### 2026-12-11 — Set the Render API host in the frontend copy
+
+- The user provided the deployed host from a screenshot: `ite-18-backend.onrender.com`, and clarified to add `https://` before it while keeping `/api` after the host.
+- Updated only the copied frontend's ignored `.env`: `NUXT_PUBLIC_API_BASE=https://ite-18-backend.onrender.com`; kept `NUXT_PUBLIC_API_PREFIX=/api`. The helper composes requests such as `/api/health` and `/api/auth/login` from these settings.
+- Tried a read-only request to `https://ite-18-backend.onrender.com/api/health`; the web tool could not open the API and the escalated PowerShell request timed out. Live deployment health and deployed CORS settings therefore remain unverified.
+- To apply the changed setting, restart the copied frontend (`Ctrl+C`, then `run-dev.cmd`). If browser requests fail with CORS, the backend team needs to allow the frontend's exact origin in its deployed `CORS_ORIGIN` configuration.
+
+### 2026-12-11 — Clarified API connection error for hosted URLs
+
+- The user showed the login screen still reporting local-backend instructions even though its configured API host is the Render domain. Confirmed the copied frontend is already configured with base `https://ite-18-backend.onrender.com` and prefix `/api`; deploying the frontend is not required for local testing against a deployed API.
+- Updated `app/utils/backend-api.ts` so connection failures distinguish local API hosts from deployed hosts. For a deployed host, the message now suggests checking deployment health and allowing the actual browser origin in CORS instead of telling the user to start a local server.
+- Re-attempted a read-only health request. The browser lookup could not access the endpoint and the prior direct request timed out, so the deployed service/health/CORS status remains unverified. The app can still be run locally; backend CORS must allow the origin shown in Nuxt's startup output.
+- `pnpm.cmd run build` completed successfully after the error-message change. No frontend deployment was made.
+
+### 2026-12-11 — Diagnosed continued browser connection error
+
+- The user screenshot now shows the improved deployed-host error naming `https://ite-18-backend.onrender.com/api` and local origin `http://localhost:3000`. The copied frontend `.env` is correctly set to base `https://ite-18-backend.onrender.com` plus prefix `/api`.
+- Read the sibling backend CORS setup: `src/app.setup.ts` allows `CORS_ORIGIN` when configured, but defaults to `http://localhost:5173`. If the deployed Render service has no `CORS_ORIGIN=http://localhost:3000`, browser requests from this Nuxt origin will be blocked. Backend team must set this in the Render service environment and redeploy/restart; add the production frontend origin too when one exists.
+- Rechecked the public health endpoint through the web tool; it remains inaccessible from this environment, so cannot distinguish service availability from CORS based on a live response. No frontend deployment is needed for local testing, and no deployed backend settings were changed.
+
+### 2026-12-11 — Diagnosed local Nest startup environment error
+
+- User screenshot shows `npm run start:dev` now compiles successfully and starts Nest, but environment validation exits because backend `.env` still contains the example `DATABASE_URL` password and `JWT_SECRET` placeholder.
+- This is no longer an install/`nest` command problem. A local backend needs a real PostgreSQL connection string and a private 32+ character JWT secret. Those values cannot be inferred from the code or replaced with guesses.
+- Since the user said the backend team already deployed the API, the simplest route is to stop this local process with Ctrl+C and point the frontend copy's `.env` at the deployed API host. That host is not recorded in the workspace; request it from the backend team. If they specifically need a local backend, they need the DB URL and development JWT secret from the backend team.
+- No backend credentials or DB data were read or changed. Existing integration guide already describes changing `NUXT_PUBLIC_API_BASE`, preserving `/api`, restarting Nuxt, and configuring CORS for the exact frontend origin.

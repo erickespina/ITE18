@@ -1,76 +1,128 @@
 export type BackendRole = 'admin' | 'teacher'
-export type BackendAccountStatus = 'pending' | 'active' | 'inactive' | 'denied'
-export type BackendFileAction = 'create' | 'view' | 'edit' | 'delete' | 'download'
 
-/** Laravel API resource shape; database snake_case is translated at this boundary. */
+export type BackendValidationError = {
+  field: string
+  message: string
+}
+
+/** Success envelope returned by the NestJS ResponseInterceptor. */
 export type ApiEnvelope<T> = {
-  data: T
+  status: 'success'
+  data?: T
   message?: string
-  errors?: Record<string, string[]>
-  meta?: { current_page?: number; last_page?: number; per_page?: number; total?: number }
-  links?: { first?: string | null; last?: string | null; prev?: string | null; next?: string | null }
+  meta?: Record<string, unknown>
+}
+
+export type BackendErrorEnvelope = {
+  status: 'error'
+  message: string
+  errors?: BackendValidationError[]
 }
 
 export type BackendUser = {
-  user_id: number
-  name: string
+  userId: number
   username: string
   email: string
   role: BackendRole
-  status: BackendAccountStatus
-  created_at: string
+  createdAt: string
 }
 
-export type BackendFolder = {
-  folder_id: number
-  name: string
-  description?: string | null
-  parent_folder_id?: number | null
-  created_by: number
-  created_at: string
-  updated_at: string
+export type BackendAuthUser = Pick<BackendUser, 'userId' | 'username' | 'role'> & Partial<Pick<BackendUser, 'email'>>
+
+export type BackendLoginResult = {
+  token: string
+  user: BackendAuthUser
 }
 
-export type BackendFile = {
-  file_id: number
-  user_id: number
-  folder_id: number | null
-  form_type_id: number | null
-  original_filename: string
-  storage_key: string
-  mime_type: string
-  size_bytes: number
-  school_year: string
-  grade_level?: string | null
-  section?: string | null
-  description?: string | null
-  keywords?: string | null
-  uploaded_by?: { user_id: number; name: string } | null
-  starred?: boolean
-  deleted_at?: string | null
-  created_at: string
-  updated_at: string
+export type BackendFormType = {
+  formTypeId: number
+  formCode: string
+  formTitle: string
 }
 
-export type BackendMemo = {
-  memo_id: number
-  title: string
-  details: string | null
-  scheduled_at: string
-  created_by: number
-  school_year?: string | null
-  created_at: string
-  updated_at: string
+export type BackendFormField = {
+  fieldId: number
+  formTypeId: number
+  fieldName: string
+  dataType: 'text' | 'number' | 'decimal' | 'date'
+  isRequired: boolean
 }
 
-export type BackendAccountRequest = BackendUser & {
-  reviewed_by?: number | null
-  reviewed_at?: string | null
-  review_note?: string | null
+export type BackendFileDetail = {
+  detailId?: number
+  fileId?: number
+  fieldId: number
+  studentId: number | null
+  rowNo: number
+  fieldValue: string | null
+  field?: BackendFormField
+  student?: Pick<BackendStudent, 'studentId' | 'firstName' | 'lastName' | 'lrn'>
 }
 
-export type BackendAnalyticsSummary = {
-  files_by_folder: Array<{ folder_id: number | null; folder_name: string; count: number }>
-  files_by_type: Array<{ mime_type: string; count: number }>
-  files_by_school_year: Array<{ school_year: string; count: number }>
+/** NestJS `files` are school-form records, not uploaded binary documents. */
+export type BackendFileRecord = {
+  fileId: number
+  userId: number
+  formTypeId: number
+  schoolYear: string
+  gradeLevel: string | null
+  section: string | null
+  createdAt: string
+  updatedAt: string
+  formType?: BackendFormType
+  user?: BackendUser
+  details?: BackendFileDetail[]
+}
+
+export type CreateBackendFileRecord = {
+  formTypeId: number
+  schoolYear: string
+  gradeLevel?: string
+  section?: string
+  details: Array<{
+    fieldId: number
+    studentId?: number | null
+    rowNo?: number
+    value?: string | null
+  }>
+}
+
+export type UpdateBackendFileRecord = Partial<Omit<CreateBackendFileRecord, 'formTypeId'>>
+
+export type BackendStudent = {
+  studentId: number
+  lrn: string
+  lastName: string
+  firstName: string
+  middleName: string | null
+  birthDate: string
+  street: string | null
+  barangay: string | null
+  city: string | null
+  province: string | null
+  genderId: number
+  motherTongueId: number
+  religionId: number | null
+  remarkId: number | null
+  [key: string]: unknown
+}
+
+export type BackendStudentPage = {
+  data: BackendStudent[]
+  total: number
+  page: number
+  limit: number
+}
+
+export type BackendActivityLog = {
+  logId: number
+  userId: number
+  fileId: number | null
+  action: 'create' | 'view' | 'edit' | 'delete'
+  loggedAt: string
+}
+
+export type BackendHealth = {
+  server: 'ok'
+  database: 'ok'
 }

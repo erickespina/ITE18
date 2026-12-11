@@ -1,61 +1,81 @@
-# Backend integration contract (frontend only)
+# NestJS backend integration (frontend only)
 
-This project remains a browser-only demo by default. No Laravel code, routes, migrations, or database are included here. The typed client in `app/utils/backend-api.ts` is opt-in and does not make network requests until one of its methods is called. Keep the existing local demo as the fallback until the backend team confirms and implements a matching contract.
+The sibling backend at `C:\Codex\ITE18\Final\Projects\ite_18_backend-main\ite_18_backend-main` is NestJS. This document and the typed client describe its current API. No backend files are changed here.
 
-## Configuration
+## Current frontend connection
 
-Copy `.env.example` to `.env` when the backend is available, then set:
+The app is titled **Student School Forms File Management System** and now uses the NestJS API for sign-in, session restore, sign-out, password changes, Admin user listing/creation, student lookup/creation, Student Forms listing/creation, and Admin form-field creation. JWTs stay in the current browser session. After API sign-in, it opens Student Forms. The API base defaults to `http://127.0.0.1:3001`; set `NUXT_PUBLIC_API_BASE=` in `.env` to use the browser-only demo instead.
+
+The Student Forms screens use `GET/POST /api/students`, lookup routes, `GET /api/form-types`, `GET /api/form-types/:id/fields`, `POST /api/form-types/:id/fields`, `GET /api/files`, `POST /api/files`, and `GET /api/files/:id` to create and display records linked to students. The files in this workflow are structured school-form records, not uploaded document binaries.
+
+The separate uploaded-document manager, folder organization, star/Trash actions, memo calendar, and charts remain browser-local because the backend has no matching endpoints/data models. Student profiles and school-form records created in Student Forms are server-backed and shared through the backend.
+
+## Run both projects locally
+
+Nuxt and NestJS both default to port 3000, so use separate ports. In the backend's own local environment, run NestJS on port `3001` and allow the Nuxt origin `http://localhost:3000` in its CORS configuration. Do not commit credentials or modify backend settings through this frontend project.
+
+To run the API locally, start NestJS on port `3001` with `PORT=3001` and `CORS_ORIGIN=http://localhost:3000`. The backend defaults to port 3000 and allows origin 5173, so both settings need to match Nuxt's default port. Then start Nuxt and sign in using a username/password already provisioned in the backend database.
+
+Copy `.env.example` to `.env` in this Nuxt project to configure the API client:
 
 ```env
-NUXT_PUBLIC_API_BASE=http://127.0.0.1:8000
-NUXT_PUBLIC_API_PREFIX=/api/v1
+NUXT_PUBLIC_API_BASE=http://127.0.0.1:3001
+NUXT_PUBLIC_API_PREFIX=/api
 ```
 
-These are public connection settings, not secrets. Never put credentials, signing keys, or database passwords in a `NUXT_PUBLIC_*` variable. The API client fails with a readable `BackendApiError` when no API base is configured; the current UI still uses browser storage because it has not yet been switched over to API-backed repositories.
+These values are public connection settings. Never put passwords, database credentials, or JWT signing secrets in `NUXT_PUBLIC_*` variables. When no API base is set, the local demo remains the app's active behavior.
 
-## Request and response conventions
+## Connect to a deployed backend
 
-- JSON responses use a Laravel resource envelope: `{ "data": ..., "message": "..." }`; validation responses use HTTP 422 with `{ "message": "...", "errors": { "field": ["..."] } }`.
-- Collection responses place the record array in `data`; optional `meta` and `links` can carry pagination information.
-- Use snake_case names and database IDs at the HTTP boundary. The UI currently uses camelCase fields, string IDs, and folder array positions; when connecting the UI, add explicit response mappers. **Do not send the UI's folder array index as `folder_id`.** Fetch folders and translate between backend folder IDs and UI folder choices.
-- Use JSON over HTTPS and session cookies rather than saving access tokens in localStorage. The client sends credentials and includes the XSRF header when the Laravel `XSRF-TOKEN` cookie exists. For Sanctum, call `api.prepareCsrf()` before sign-in/sign-up and configure the backend's stateful domains, CORS allowed origin, and credentials together.
-- The frontend's `username` field currently contains the school email. The ERD `users` table has no display name although the registration page asks for one; add `name` to the API user resource (and DB schema) or agree on a display-name mapping before wiring the account screens.
-- Never return `password_hash`, salts, reset secrets, or other credential material in API resources.
+When the backend team has deployed the API, the frontend does not need a local backend process. Get the public API host from the backend team, then set the frontend copy's `.env` to the host only (omit `/api` because the client adds the configured prefix):
 
-## Proposed routes for the backend team to confirm
+```env
+NUXT_PUBLIC_API_BASE=https://your-deployed-api-host
+NUXT_PUBLIC_API_PREFIX=/api
+```
 
-Import `useBackendApi` from `~/utils/backend-api` and call it from a Nuxt setup context. The methods currently expect the routes below. They are a frontend proposal, not implemented server routes. If the backend chooses different paths or payloads, update the client once rather than scattering URL strings through Vue components.
+Replace the example host with the exact deployed URL. Save `.env`, stop Nuxt with Ctrl+C, then run `run-dev.cmd` again. Verify the API at `<API base URL>/api/health`.
 
-| Method | Proposed route | Expected payload/result |
-|---|---|---|
-| `auth.register` | `POST /auth/register` | `{name,email,password,password_confirmation}`; creates pending request (first Admin should be provisioned securely by backend setup). |
-| `auth.login` | `POST /auth/login` | `{email,password}`; returns `{data:{user}}` and establishes secure session cookie. |
-| `auth.me` | `GET /auth/me` | Current authenticated user. |
-| `auth.logout` | `POST /auth/logout` | Ends the session. |
-| `accounts.requests` | `GET /account-requests` | Admin-only pending/reviewed requests with status and display name. |
-| `accounts.review` | `PATCH /account-requests/{id}` | `{decision:"approve"|"deny",role?:"admin"|"teacher",review_note?}`; backend enforces Admin permission. |
-| `folders.list/create` | `GET/POST /folders` | Folder IDs, names, optional descriptions and parent IDs. |
-| `files.list` | `GET /files` | Paginated file resources; support query params for search, type, folder, sort, school year, and trash state. |
-| `files.upload` | `POST /files` | Multipart `file` plus folder/year/description/keywords; returns file metadata, not file bytes. |
-| `files.update` | `PATCH /files/{id}` | Editable file metadata. |
-| `files.trash/restore` | `DELETE /files/{id}`, `POST /files/{id}/restore` | Soft delete and restore. Backend authorizes every file action. |
-| `files.permanentlyDelete` | `DELETE /files/{id}/permanent` | Permanently removes a trashed file and its stored binary after the UI's confirmation step. |
-| `files.bulkTrash` | `POST /files/bulk-trash` | `{file_ids:[...]}`; validates access to every ID and returns `{affected:n}`. |
-| `files.download` | `GET /files/{id}/download` | Authenticated binary response with a safe `Content-Disposition` filename. |
-| `memos.list/create/remove` | `GET/POST/DELETE /memos[/{id}]` | Shared memo records with title, details, scheduled date/time, creator, and optional school-year scope. |
-| `analytics.summary` | `GET /analytics/summary` | Counts grouped by folder, file type, and school year, filtered by the caller's access. |
+The deployed backend must allow the exact browser origin in its `CORS_ORIGIN` setting. Use the local URL Nuxt prints in the terminal (usually `http://localhost:3000`, but it can choose another port if 3000 is occupied); for a deployed frontend, the backend team must add the site's public origin and redeploy/restart its service. `localhost` in the frontend setting means the user's own computer, so it cannot point to a backend hosted elsewhere.
 
-## ERD alignment checks before wiring the UI
+## NestJS API contract found in the backend
 
-- Add/confirm `folders`, a `files.folder_id` foreign key, and the file storage metadata (`original_filename`, `storage_key`, `mime_type`, `size_bytes`). Keep file bytes in server/object storage.
-- Add/confirm a `memos` table for shared calendar data.
-- Add/confirm `users.name`, account `status`, and reviewer fields. A separate account request table is optional if request history is needed.
-- Add soft-delete timestamps to files for Trash/restore. Extend activity-log actions for downloads if they must be audited.
-- The chart screen needs aggregate API responses; it does not need a chart table. Bulk file actions use file IDs and do not require a bulk table for synchronous requests.
+All routes below are prefixed with `/api`. Successful responses use `{ "status": "success", "data": ..., "message": ..., "meta": ... }`. Errors use `{ "status": "error", "message": "...", "errors": [{"field":"...","message":"..."}] }`.
 
-## Safe integration order
+| Method and route | Current purpose |
+|---|---|
+| `GET /health` | Public server and database health check. |
+| `POST /auth/login` | Public login with `{username,password}`; returns a JWT and basic user data. |
+| `GET /auth/me` | Current account; requires `Authorization: Bearer <token>`. |
+| `PUT /auth/password` | Change the signed-in user's password with `{oldPassword,newPassword}`. |
+| `GET/POST /users`, `GET/PUT/DELETE /users/:id` | Admin user management. Create is an admin operation; there is no public registration or approval-request route. |
+| `GET/POST /files`, `GET/PUT/DELETE /files/:id` | School-form records, filtered by `formType`, `schoolYear`, `gradeLevel`, and `section`. Create accepts form type, school year, optional grade/section, and `details`. These are database form records, not uploaded document binaries. Delete is immediate; no Trash/restore route exists. |
+| `GET/POST/PUT/DELETE /students...` | Student records; list accepts `search`, `page`, and `limit`. Parent and guardian details use nested student routes. |
+| `GET /form-types`, `GET /form-types/:id/fields` | Form definitions and fields. Admins can add/update/delete fields. |
+| `GET /genders`, `/mother-tongues`, `/religions`, `/remarks` | Lookup data; some lookup types also have admin CRUD. |
+| `GET /activity-logs`, `GET /files/:id/logs` | Admin audit-log views. |
 
-1. Backend team confirms route names, validation rules, auth/session approach, and response fields against this proposal.
-2. Backend and frontend agree how internal `id`, email/name, file metadata, role/status, and folder IDs map between API DTOs and current Vue data shapes.
-3. Add DTO-to-UI mappers and connect one feature at a time. Keep local mode selectable until the backend workflows are verified.
-4. Remove browser-local account/session handling only after cookie login, role checks, approval, and logout work through the backend. Do not treat client-side role checks as authorization.
+The client mirrors these route families with `auth`, `users`, `schoolForms`, `students`, `formTypes`, `lookups`, `activityLogs`, and `health` methods. It sends JWTs in the Authorization header and keeps the token in this browser session. There is no server logout route; client logout only clears that saved token, so the JWT remains valid until it expires.
+
+## Features that still need backend support
+
+The current API does not expose endpoints or data models for:
+
+- Memorandum calendar events.
+- Folders and folder creation.
+- Binary document upload, download, or storage metadata.
+- Bulk file upload, download, or deletion.
+- Trash and restore.
+- File-manager analytics aggregates.
+- Public account requests and Admin approval/denial.
+
+The frontend's uploaded-document manager represents binary documents, while NestJS `/files` represents structured school-form data. The new Student Forms screen uses `/files` for the matching form-record workflow. Account creation follows the backend's authorization policy; the existing `POST /users` is admin-only and creates an account directly.
+
+## Safe connection sequence
+
+1. Start the NestJS server on port `3001`, configure its CORS origin for `http://localhost:3000`, and verify `GET /api/health`.
+2. Copy `.env.example` to `.env` and set the Nuxt API origin/prefix above.
+3. Add backend routes and matching data models before wiring memos, uploaded documents, folders, bulk actions, Trash, analytics, or account approvals.
+4. Keep the browser demo available until role checks, error states, DTO mapping, and server workflows are verified.
+
+Client-side role display is not authorization. The NestJS server must enforce access rules on every protected route.

@@ -1,25 +1,33 @@
 import type {
   ApiEnvelope,
-  BackendAccountRequest,
-  BackendAnalyticsSummary,
-  BackendFile,
-  BackendFolder,
-  BackendMemo,
+  BackendActivityLog,
+  BackendAuthUser,
+  BackendErrorEnvelope,
+  BackendFileDetail,
+  BackendFileRecord,
+  BackendFormField,
+  BackendFormType,
+  BackendHealth,
+  BackendLoginResult,
+  BackendRole,
+  BackendStudent,
+  BackendStudentPage,
   BackendUser
 } from '~/types/backend'
 
-type JsonOptions = {
-  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'
-  body?: Record<string, unknown> | FormData
+type RequestOptions = {
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
+  body?: Record<string, unknown>
   query?: Record<string, string | number | boolean | undefined>
   headers?: Record<string, string>
+  authenticated?: boolean
 }
 
 export class BackendApiError extends Error {
   status: number
-  validationErrors: Record<string, string[]>
+  validationErrors: BackendErrorEnvelope['errors']
 
-  constructor(message: string, status = 0, validationErrors: Record<string, string[]> = {}) {
+  constructor(message: string, status = 0, validationErrors: BackendErrorEnvelope['errors'] = []) {
     super(message)
     this.name = 'BackendApiError'
     this.status = status
@@ -27,107 +35,135 @@ export class BackendApiError extends Error {
   }
 }
 
-function xsrfCookie() {
-  if (typeof document === 'undefined') return undefined
-  const value = document.cookie.split('; ').find(cookie => cookie.startsWith('XSRF-TOKEN='))?.slice('XSRF-TOKEN='.length)
-  return value ? decodeURIComponent(value) : undefined
-}
-
-/** Opt-in typed client for the proposed Laravel REST contract in BACKEND_INTEGRATION.md. */
+/** Opt-in client for the existing NestJS API. It does not change the local demo storage. */
 export function useBackendApi() {
   const config = useRuntimeConfig()
   const base = String(config.public.apiBase || '').replace(/\/+$/, '')
-  const prefix = `/${String(config.public.apiPrefix || '/api/v1').replace(/^\/+|\/+$/g, '')}`
+  const prefix = `/${String(config.public.apiPrefix || '/api').replace(/^\/+|\/+$/g, '')}`
+  const token = useState<string | null>('northfield.nest-api-token', () => null)
 
-  async function request<T>(path: string, options: JsonOptions = {}): Promise<ApiEnvelope<T>> {
-    if (!base) throw new BackendApiError('Backend API is not configured. Set NUXT_PUBLIC_API_BASE to enable it.')
+  if (import.meta.client && !token.value) {
+    token.value = sessionStorage.getItem('northfield.nest-api-token')
+  }
 
-    const method = options.method || 'GET'
-    const headers: Record<string, string> = { Accept: 'application/json', ...options.headers }
-    const csrf = xsrfCookie()
-    if (csrf && method !== 'GET') headers['X-XSRF-TOKEN'] = csrf
+  function saveToken(value: string | null) {
+    token.value = value
+    if (!import.meta.client) return
+    if (value) sessionStorage.setItem('northfield.nest-api-token', value)
+    else sessionStorage.removeItem('northfield.nest-api-token')
+  }
+
+  async function request<T>(path: string, options: RequestOptions = {}): Promise<ApiEnvelope<T>> {
+    if (!base) throw new BackendApiError('NestJS API is not configured. Set NUXT_PUBLIC_API_BASE to enable it.')
+
+    const { authenticated = true, ...fetchOptions } = options
+    const headers: Record<string, string> = { Accept: 'application/json', ...fetchOptions.headers }
+    if (authenticated && token.value) headers.Authorization = `Bearer ${token.value}`
 
     try {
       return await $fetch<ApiEnvelope<T>>(`${base}${prefix}${path}`, {
-        ...options,
-        method,
-        credentials: 'include',
+        ...fetchOptions,
+        credentials: 'omit',
         headers
       })
     } catch (error: unknown) {
       const failure = error as {
         status?: number
         statusCode?: number
-        data?: { message?: string; errors?: Record<string, string[]> }
+        data?: BackendErrorEnvelope
       }
       const status = failure.statusCode || failure.status || 0
-      const message = failure.data?.message || (status === 401
-        ? 'Sign in is required to continue.'
-        : status === 403
-          ? 'You do not have permission to do that.'
-          : status === 422
-            ? 'Some submitted information needs correction.'
-            : 'The server could not complete the request. Please try again.')
-      throw new BackendApiError(message, status, failure.data?.errors || {})
+      const localApi = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(base)
+      const frontendOrigin = import.meta.client ? window.location.origin : 'the frontend origin'
+      const message = failure.data?.message || (status === 0
+        ? localApi
+          ? `Cannot reach the local NestJS API at ${base}${prefix}. Start the backend locally and allow ${frontendOrigin} in its CORS settings.`
+          : `Cannot reach the deployed NestJS API at ${base}${prefix}. Check that the deployment is live and its CORS settings allow ${frontendOrigin}.`
+        : status === 401
+          ? 'Sign in is required or your session has expired.'
+          : status === 403
+            ? 'You do not have permission to do that.'
+            : status === 422
+              ? 'Some submitted information needs correction.'
+              : status === 503
+                ? 'The NestJS API is running, but its database is unavailable. Check the backend database connection.'
+                : 'The server could not complete the request. Please try again.')
+      throw new BackendApiError(message, status, failure.data?.errors || [])
     }
   }
 
   return {
     configured: Boolean(base),
-    async prepareCsrf() {
-      if (!base) throw new BackendApiError('Backend API is not configured. Set NUXT_PUBLIC_API_BASE to enable it.')
-      await $fetch(`${base}/sanctum/csrf-cookie`, { credentials: 'include' })
-    },
+    hasSession: computed(() => Boolean(token.value)),
     auth: {
-      register: (body: { name: string; email: string; password: string; password_confirmation: string }) =>
-        request<BackendUser>('/auth/register', { method: 'POST', body }),
-      login: (body: { email: string; password: string }) =>
-        request<{ user: BackendUser }>('/auth/login', { method: 'POST', body }),
-      me: () => request<BackendUser>('/auth/me'),
-      logout: () => request<null>('/auth/logout', { method: 'POST' })
-    },
-    accounts: {
-      requests: () => request<BackendAccountRequest[]>('/account-requests'),
-      review: (requestId: number, body: { decision: 'approve' | 'deny'; role?: 'admin' | 'teacher'; review_note?: string }) =>
-        request<BackendAccountRequest>(`/account-requests/${requestId}`, { method: 'PATCH', body })
-    },
-    folders: {
-      list: () => request<BackendFolder[]>('/folders'),
-      create: (body: { name: string; description?: string; parent_folder_id?: number | null }) =>
-        request<BackendFolder>('/folders', { method: 'POST', body })
-    },
-    files: {
-      list: (query?: Record<string, string | number | boolean | undefined>) => request<BackendFile[]>('/files', { query }),
-      upload: (file: File, metadata: { folder_id?: number | null; school_year: string; description?: string; keywords?: string }) => {
-        const body = new FormData()
-        body.set('file', file)
-        for (const [key, value] of Object.entries(metadata)) if (value !== undefined && value !== null) body.set(key, String(value))
-        return request<BackendFile>('/files', { method: 'POST', body })
+      login: async (body: { username: string; password: string }) => {
+        const response = await request<BackendLoginResult>('/auth/login', {
+          method: 'POST', body, authenticated: false
+        })
+        if (response.data?.token) saveToken(response.data.token)
+        return response
       },
-      update: (fileId: number, body: Partial<Pick<BackendFile, 'folder_id' | 'school_year' | 'grade_level' | 'section' | 'description' | 'keywords' | 'starred'>>) =>
-        request<BackendFile>(`/files/${fileId}`, { method: 'PATCH', body: body as Record<string, unknown> }),
-      trash: (fileId: number) => request<BackendFile>(`/files/${fileId}`, { method: 'DELETE' }),
-      restore: (fileId: number) => request<BackendFile>(`/files/${fileId}/restore`, { method: 'POST' }),
-      permanentlyDelete: (fileId: number) => request<null>(`/files/${fileId}/permanent`, { method: 'DELETE' }),
-      download: async (fileId: number) => {
-        if (!base) throw new BackendApiError('Backend API is not configured. Set NUXT_PUBLIC_API_BASE to enable it.')
-        try {
-          return await $fetch<Blob>(`${base}${prefix}/files/${fileId}/download`, { credentials: 'include', responseType: 'blob' })
-        } catch (error: unknown) {
-          const failure = error as { status?: number; statusCode?: number }
-          throw new BackendApiError('The file could not be downloaded.', failure.statusCode || failure.status || 0)
-        }
-      },
-      bulkTrash: (fileIds: number[]) => request<{ affected: number }>('/files/bulk-trash', { method: 'POST', body: { file_ids: fileIds } })
+      me: () => request<BackendAuthUser>('/auth/me'),
+      changePassword: (body: { oldPassword: string; newPassword: string }) =>
+        request<unknown>('/auth/password', { method: 'PUT', body }),
+      /** NestJS has no logout endpoint; this only clears this browser's saved JWT. */
+      logout: () => saveToken(null)
     },
-    memos: {
-      list: (query?: Record<string, string | number | boolean | undefined>) => request<BackendMemo[]>('/memos', { query }),
-      create: (body: { title: string; details?: string; scheduled_at: string; school_year?: string }) =>
-        request<BackendMemo>('/memos', { method: 'POST', body }),
-      remove: (memoId: number) => request<null>(`/memos/${memoId}`, { method: 'DELETE' })
+    users: {
+      list: () => request<BackendUser[]>('/users'),
+      get: (id: number) => request<BackendUser>(`/users/${id}`),
+      create: (body: { username: string; email: string; password: string; role: BackendRole }) =>
+        request<BackendUser>('/users', { method: 'POST', body }),
+      update: (id: number, body: Partial<{ email: string; password: string; role: BackendRole }>) =>
+        request<BackendUser>(`/users/${id}`, { method: 'PUT', body }),
+      remove: (id: number) => request<{ message: string }>(`/users/${id}`, { method: 'DELETE' })
     },
-    analytics: {
-      summary: (query?: Record<string, string | number | boolean | undefined>) => request<BackendAnalyticsSummary>('/analytics/summary', { query })
+    schoolForms: {
+      list: (query?: { formType?: string; schoolYear?: string; gradeLevel?: string; section?: string }) =>
+        request<BackendFileRecord[]>('/files', { query }),
+      get: (id: number) => request<BackendFileRecord>(`/files/${id}`),
+      create: (body: {
+        formTypeId: number
+        schoolYear: string
+        gradeLevel?: string
+        section?: string
+        details: Array<{ fieldId: number; studentId?: number | null; rowNo?: number; value?: string | null }>
+      }) => request<{ fileId: number; formTypeId: number; schoolYear: string; gradeLevel: string | null; section: string | null; detailsSaved: number }>('/files', { method: 'POST', body }),
+      update: (id: number, body: Partial<{ schoolYear: string; gradeLevel: string | null; section: string | null; details: BackendFileDetail[] }>) =>
+        request<BackendFileRecord>(`/files/${id}`, { method: 'PUT', body }),
+      remove: (id: number) => request<{ message: string }>(`/files/${id}`, { method: 'DELETE' })
+    },
+    students: {
+      list: (query?: { search?: string; page?: number; limit?: number }) => request<BackendStudentPage>('/students', { query }),
+      get: (id: number) => request<BackendStudent>(`/students/${id}`),
+      create: (body: Record<string, unknown>) => request<BackendStudent>('/students', { method: 'POST', body }),
+      update: (id: number, body: Record<string, unknown>) => request<BackendStudent>(`/students/${id}`, { method: 'PUT', body }),
+      saveParents: (id: number, body: Record<string, unknown>) => request<unknown>(`/students/${id}/parents`, { method: 'PUT', body }),
+      saveGuardian: (id: number, body: Record<string, unknown>) => request<unknown>(`/students/${id}/guardian`, { method: 'PUT', body }),
+      remove: (id: number) => request<{ message: string }>(`/students/${id}`, { method: 'DELETE' })
+    },
+    formTypes: {
+      list: () => request<BackendFormType[]>('/form-types'),
+      fields: (id: number) => request<BackendFormField[]>(`/form-types/${id}/fields`),
+      addField: (id: number, body: { fieldName: string; dataType?: BackendFormField['dataType']; isRequired?: boolean }) =>
+        request<BackendFormField>(`/form-types/${id}/fields`, { method: 'POST', body }),
+      updateField: (id: number, body: Partial<Pick<BackendFormField, 'fieldName' | 'dataType' | 'isRequired'>>) =>
+        request<BackendFormField>(`/form-fields/${id}`, { method: 'PUT', body }),
+      removeField: (id: number) => request<{ message: string }>(`/form-fields/${id}`, { method: 'DELETE' })
+    },
+    lookups: {
+      genders: () => request<unknown[]>('/genders'),
+      motherTongues: () => request<unknown[]>('/mother-tongues'),
+      religions: () => request<unknown[]>('/religions'),
+      remarks: () => request<unknown[]>('/remarks')
+    },
+    activityLogs: {
+      list: (query?: { userId?: number; fileId?: number; action?: BackendActivityLog['action'] }) =>
+        request<BackendActivityLog[]>('/activity-logs', { query }),
+      forFile: (id: number) => request<BackendActivityLog[]>(`/files/${id}/logs`)
+    },
+    health: {
+      check: () => request<BackendHealth>('/health', { authenticated: false })
     }
   }
 }
