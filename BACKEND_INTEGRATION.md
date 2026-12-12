@@ -4,11 +4,11 @@ The sibling backend at `C:\Codex\ITE18\Final\Projects\ite_18_backend-main\ite_18
 
 ## Current frontend connection
 
-The app is titled **Student School Forms File Management System** and now uses the deployed NestJS API for sign-in, session restore, sign-out, password changes, Admin user listing/creation, student lookup/creation, Student Forms listing/creation, and Admin form-field creation. JWTs stay in the current browser session. After API sign-in, it opens Student Forms. The API base defaults to `https://ite-18-backend.onrender.com`; set `NUXT_PUBLIC_API_BASE=` in `.env` to use the browser-only demo instead. For local backend testing, set it to `http://127.0.0.1:3001`.
+The app is titled **Student School Forms File Management System** and uses the NestJS API for sign-in, session restore, sign-out, password changes, Admin user listing/creation, student lookup/creation, Student Forms listing/creation, Admin form-field creation, and memorandum CRUD. JWTs stay in the current browser session. After API sign-in, it opens Student Forms. The API base defaults to `https://ite-18-backend.onrender.com`; set `NUXT_PUBLIC_API_BASE=` in `.env` to use the browser-only demo instead. For local backend testing, set it to `http://127.0.0.1:3001`.
 
 The Student Forms screens use `GET/POST /api/students`, lookup routes, `GET /api/form-types`, `GET /api/form-types/:id/fields`, `POST /api/form-types/:id/fields`, `GET /api/files`, `POST /api/files`, and `GET /api/files/:id` to create and display records linked to students. The files in this workflow are structured school-form records, not uploaded document binaries.
 
-The separate uploaded-document manager, folder organization, star/Trash actions, memo calendar, and charts remain browser-local because the backend has no matching endpoints/data models. Student profiles and school-form records created in Student Forms are server-backed and shared through the backend.
+The memo calendar calls `GET/POST /api/memorandums`, `GET /api/memorandums/:id`, `PATCH /api/memorandums/:id`, and `DELETE /api/memorandums/:id`. The NestJS source includes these routes and entity, but the checked-in `database/schema.sql` and `database/production_schema.sql` do not create the required `memorandums` table. The table must be provisioned before memo persistence can work. Uploaded documents, folders, star/Trash actions, and charts remain browser-local. Student profiles and school-form records are server-backed.
 
 ## Run both projects locally
 
@@ -54,14 +54,14 @@ All routes below are prefixed with `/api`. Successful responses use `{ "status":
 | `GET /form-types`, `GET /form-types/:id/fields` | Form definitions and fields. Admins can add/update/delete fields. |
 | `GET /genders`, `/mother-tongues`, `/religions`, `/remarks` | Lookup data; some lookup types also have admin CRUD. |
 | `GET /activity-logs`, `GET /files/:id/logs` | Admin audit-log views. |
+| `GET/POST /memorandums`, `GET/PATCH/DELETE /memorandums/:id` | Create, list, update, and delete memorandums. Mutations require authentication; update/delete are creator-only. The database table is missing from the checked-in SQL schemas and must be provisioned. |
 
-The client mirrors these route families with `auth`, `users`, `schoolForms`, `students`, `formTypes`, `lookups`, `activityLogs`, and `health` methods. It sends JWTs in the Authorization header and keeps the token in this browser session. There is no server logout route; client logout only clears that saved token, so the JWT remains valid until it expires.
+The client mirrors these route families with `auth`, `users`, `schoolForms`, `students`, `formTypes`, `lookups`, `activityLogs`, `memorandums`, and `health` methods. It sends JWTs in the Authorization header and keeps the token in this browser session. There is no server logout route; client logout only clears that saved token, so the JWT remains valid until it expires.
 
 ## Features that still need backend support
 
 The current API does not expose endpoints or data models for:
 
-- Memorandum calendar events.
 - Folders and folder creation.
 - Binary document upload, download, or storage metadata.
 - Bulk file upload, download, or deletion.
@@ -75,7 +75,7 @@ The frontend's uploaded-document manager represents binary documents, while Nest
 
 1. Start the NestJS server on port `3001`, configure its CORS origin for `http://localhost:3000`, and verify `GET /api/health`.
 2. Copy `.env.example` to `.env` and set the Nuxt API origin/prefix above.
-3. Add backend routes and matching data models before wiring memos, uploaded documents, folders, bulk actions, Trash, analytics, or account approvals.
+3. Provision the `memorandums` database table before using memo persistence; the backend source routes already exist. Other listed features still need backend routes/data models before they can be server-backed.
 4. Keep the browser demo available until role checks, error states, DTO mapping, and server workflows are verified.
 
 Client-side role display is not authorization. The NestJS server must enforce access rules on every protected route.

@@ -9,6 +9,7 @@ import type {
   BackendFormType,
   BackendHealth,
   BackendLoginResult,
+  BackendMemorandum,
   BackendRole,
   BackendStudent,
   BackendStudentPage,
@@ -16,7 +17,7 @@ import type {
 } from '~/types/backend'
 
 type RequestOptions = {
-  method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   body?: Record<string, unknown>
   query?: Record<string, string | number | boolean | undefined>
   headers?: Record<string, string>
@@ -164,6 +165,14 @@ export function useBackendApi() {
     },
     health: {
       check: () => request<BackendHealth>('/health', { authenticated: false })
+    },
+    memorandums: {
+      list: () => request<BackendMemorandum[]>('/memorandums'),
+      create: (body: { title: string; date: string; details?: string }) =>
+        request<BackendMemorandum>('/memorandums', { method: 'POST', body }),
+      update: (id: number, body: Partial<{ title: string; date: string; details: string }>) =>
+        request<BackendMemorandum>(`/memorandums/${id}`, { method: 'PATCH', body }),
+      remove: (id: number) => request<{ message: string }>(`/memorandums/${id}`, { method: 'DELETE' })
     }
   }
 }

@@ -126,3 +126,14 @@ export type BackendHealth = {
   server: 'ok'
   database: 'ok'
 }
+
+export type BackendMemorandum = {
+  memorandumId: number
+  title: string
+  date: string
+  details: string | null
+  createdBy: number
+  creator?: Pick<BackendUser, 'userId' | 'username'>
+  createdAt: string
+  updatedAt: string
+}

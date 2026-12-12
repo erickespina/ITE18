@@ -31,7 +31,7 @@ In browser-demo mode, accounts, uploaded files, theme, and memorandum reminders 
 
 ## Backend integration scaffold
 
-The app connects sign-in, session restore, password changes, Admin user management, student records, and structured Student Forms to the deployed NestJS API. The separate uploaded-document manager, folders, memoranda, Trash, and charts remain browser-local because the backend does not expose matching endpoints. The API origin defaults to `https://ite-18-backend.onrender.com`; set `NUXT_PUBLIC_API_BASE=` in `.env` to use the browser-only demo. See `BACKEND_INTEGRATION.md` for CORS settings and API gaps.
+The app connects sign-in, session restore, password changes, Admin user management, student records, structured Student Forms, and memorandum CRUD to the NestJS API. Memorandum routes require the backend's `memorandums` table to be provisioned; it is not present in the checked-in SQL schemas. The uploaded-document manager, folders, Trash, and charts remain browser-local. The API origin defaults to `https://ite-18-backend.onrender.com`; set `NUXT_PUBLIC_API_BASE=` in `.env` to use the browser-only demo. See `BACKEND_INTEGRATION.md` for CORS settings and API requirements.
 
 The ignored `.env` in this copy sets `NUXT_PUBLIC_API_BASE=https://ite-18-backend.onrender.com` and `NUXT_PUBLIC_API_PREFIX=/api`. The deployed backend must allow the exact frontend origin in CORS. See `BACKEND_INTEGRATION.md` for details.
 
