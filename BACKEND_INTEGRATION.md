@@ -4,7 +4,7 @@ The sibling backend at `C:\Codex\ITE18\Final\Projects\ite_18_backend-main\ite_18
 
 ## Current frontend connection
 
-The app is titled **Student School Forms File Management System** and now uses the NestJS API for sign-in, session restore, sign-out, password changes, Admin user listing/creation, student lookup/creation, Student Forms listing/creation, and Admin form-field creation. JWTs stay in the current browser session. After API sign-in, it opens Student Forms. The API base defaults to `http://127.0.0.1:3001`; set `NUXT_PUBLIC_API_BASE=` in `.env` to use the browser-only demo instead.
+The app is titled **Student School Forms File Management System** and now uses the deployed NestJS API for sign-in, session restore, sign-out, password changes, Admin user listing/creation, student lookup/creation, Student Forms listing/creation, and Admin form-field creation. JWTs stay in the current browser session. After API sign-in, it opens Student Forms. The API base defaults to `https://ite-18-backend.onrender.com`; set `NUXT_PUBLIC_API_BASE=` in `.env` to use the browser-only demo instead. For local backend testing, set it to `http://127.0.0.1:3001`.
 
 The Student Forms screens use `GET/POST /api/students`, lookup routes, `GET /api/form-types`, `GET /api/form-types/:id/fields`, `POST /api/form-types/:id/fields`, `GET /api/files`, `POST /api/files`, and `GET /api/files/:id` to create and display records linked to students. The files in this workflow are structured school-form records, not uploaded document binaries.
 

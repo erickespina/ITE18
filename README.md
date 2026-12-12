@@ -31,11 +31,9 @@ In browser-demo mode, accounts, uploaded files, theme, and memorandum reminders 
 
 ## Backend integration scaffold
 
-The app connects sign-in, session restore, password changes, Admin user management, student records, and structured Student Forms to the deployed NestJS API. The separate uploaded-document manager, folders, memoranda, Trash, and charts remain browser-local because the backend does not expose matching endpoints. See `BACKEND_INTEGRATION.md` for CORS settings and API gaps. The API origin defaults to `https://ite-18-backend.onrender.com`; set `NUXT_PUBLIC_API_BASE=` in `.env` to use the browser-only demo, or set it to `http://127.0.0.1:3001` for a local backend.
+The app connects sign-in, session restore, password changes, Admin user management, student records, and structured Student Forms to the deployed NestJS API. The separate uploaded-document manager, folders, memoranda, Trash, and charts remain browser-local because the backend does not expose matching endpoints. The API origin defaults to `https://ite-18-backend.onrender.com`; set `NUXT_PUBLIC_API_BASE=` in `.env` to use the browser-only demo. See `BACKEND_INTEGRATION.md` for CORS settings and API gaps.
 
-The `.env` file in this copy points at `http://127.0.0.1:3001/api`. Start the NestJS API on port 3001 and allow the Nuxt origin `http://localhost:3000` in its CORS configuration for server-backed features to work.
-
-If the backend team has deployed the API, replace `NUXT_PUBLIC_API_BASE` in this copy's `.env` with their public API host (without `/api`), keep `NUXT_PUBLIC_API_PREFIX=/api`, and restart Nuxt. The deployed backend must allow the exact frontend origin Nuxt prints in its CORS settings. See `BACKEND_INTEGRATION.md` for details.
+The ignored `.env` in this copy sets `NUXT_PUBLIC_API_BASE=https://ite-18-backend.onrender.com` and `NUXT_PUBLIC_API_PREFIX=/api`. The deployed backend must allow the exact frontend origin in CORS. See `BACKEND_INTEGRATION.md` for details.
 
 ## Production build
 

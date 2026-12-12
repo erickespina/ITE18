@@ -266,3 +266,15 @@ Reuse existing `form_types` and `form_fields` to define form templates; `file_de
 - This is no longer an install/`nest` command problem. A local backend needs a real PostgreSQL connection string and a private 32+ character JWT secret. Those values cannot be inferred from the code or replaced with guesses.
 - Since the user said the backend team already deployed the API, the simplest route is to stop this local process with Ctrl+C and point the frontend copy's `.env` at the deployed API host. That host is not recorded in the workspace; request it from the backend team. If they specifically need a local backend, they need the DB URL and development JWT secret from the backend team.
 - No backend credentials or DB data were read or changed. Existing integration guide already describes changing `NUXT_PUBLIC_API_BASE`, preserving `/api`, restarting Nuxt, and configuring CORS for the exact frontend origin.
+
+### 2026-12-11 — Switched frontend back to local backend
+
+- Removed the deployed Render API host from the active frontend `.env`, Nuxt fallback, and `.env.example`; the API base is now `http://127.0.0.1:3001` with `/api` as the prefix.
+- Updated the README to describe local backend testing as the current setup. The integration guide retains generic deployment instructions for future use.
+- The sibling NestJS backend must be started on port 3001 and allow the Nuxt origin `http://localhost:3000` in CORS. No backend settings, credentials, or database files were changed.
+
+### 2026-12-12 — Memorandum ownership controls
+
+- Added creator IDs to newly created browser-local memoranda. Teachers and Admins can create and view memoranda; only the creating account sees edit/delete controls and can pass the matching creator check in the update/delete handlers.
+- Existing stored memoranda without creator metadata remain view-only because their creator cannot be determined safely.
+- Confirmed the Nuxt production build completed. Memoranda still use this browser's local storage; these ownership checks are frontend behavior, not server-enforced authorization.
