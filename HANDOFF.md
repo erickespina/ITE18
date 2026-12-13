@@ -278,3 +278,25 @@ Reuse existing `form_types` and `form_fields` to define form templates; `file_de
 - Added creator IDs to newly created browser-local memoranda. Teachers and Admins can create and view memoranda; only the creating account sees edit/delete controls and can pass the matching creator check in the update/delete handlers.
 - Existing stored memoranda without creator metadata remain view-only because their creator cannot be determined safely.
 - Confirmed the Nuxt production build completed. Memoranda still use this browser's local storage; these ownership checks are frontend behavior, not server-enforced authorization.
+
+### 2026-12-12 — Connected memorandum calendar to backend endpoints
+
+- Added API client calls for `GET/POST /api/memorandums`, `PATCH /api/memorandums/:id`, and `DELETE /api/memorandums/:id`; UI now loads server memoranda after backend sign-in and saves edits/deletes to the server. Local demo mode continues using browser storage.
+- Updated the connection banner to say memoranda use the API and uploaded file bytes remain browser-local; backend errors are surfaced there.
+- Build verification: `pnpm.cmd exec nuxt build` completed successfully.
+- The screenshots establish the route paths and ownership rules, but do not show the memorandum DTO field schema. The frontend currently sends `title`, `date`, and `details`; runtime CRUD could not be confirmed because the deployed API could not be reached from this environment. Confirm those field names against the Swagger request schema when available.
+- Git state: branch `student-components-configured-v2`; modified `app/pages/index.vue`, `app/types/backend.ts`, and `app/utils/backend-api.ts`; not committed or pushed. Next step: confirm the request DTO and test create/list/edit/delete with the deployed API.
+
+### 2026-12-12 — Memorandum Add button remains unresponsive
+
+- **Symptom:** On the running configured frontend at `http://localhost:3000/#workspace`, the signed-in Admin sees the “Add memorandum” buttons, but clicking them does not open the memo form. This was reproduced in the live Chrome window.
+- **Cause:** **Not resolved.** The Add button is wired to `openMemoDialog`, which sets the local `memoDialogOpen` state; the form is rendered when that state is true. The backend API calls only run after submitting the form, so the backend integration is unlikely to explain why the form fails to open. The specific reason the live click does not trigger the handler has not been identified.
+- **Git status:** Creator ownership controls are pushed in `f76f1ab` (`Add creator controls for memoranda`) on `student-components-configured-v2`. The follow-up backend memorandum API changes (`GET/POST/PATCH/DELETE`) remain modified locally and uncommitted/unpushed, along with the handoff update.
+- **Status:** **Not resolved.** No memorandum was created during troubleshooting. Next: inspect the running Nuxt instance/browser console and verify the page is served by this configured project; then retest the Add button before pushing the local API integration.
+
+### 2026-12-13 — Published memo API integration update
+
+- The branch now contains memo API integration in commit `e8a37fb` (`Fix memo integration and frontend build`): `GET/POST /api/memorandums`, `GET /api/memorandums/:id`, `PATCH/DELETE /api/memorandums/:id`. In backend mode, the calendar loads and saves through these routes; browser-demo mode remains local.
+- This follow-up records the pushed branch state and its remaining backend requirement. The deployed Swagger screenshot confirms the endpoints and creator-only update/delete descriptions. The checked-in backend SQL schemas do not include the `memorandums` table, so confirm it is provisioned in the deployed database before relying on persistence. The local backend copy was not modified.
+- The latest frontend commit also updates the status banner and save dialog to identify server-backed memos and browser-local uploads. README and integration notes describe the new boundary.
+- The Add memorandum click issue remains **Not resolved** as recorded above. This API update does not claim to fix that separate UI issue. No live memo CRUD was exercised in this workspace.
