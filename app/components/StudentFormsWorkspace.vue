@@ -14,6 +14,7 @@ const tongues = ref<LookupOption[]>([])
 const religions = ref<LookupOption[]>([])
 const remarks = ref<LookupOption[]>([])
 const search = ref('')
+const recordFilters = reactive({ formType: '', schoolYear: '', gradeLevel: '', section: '' })
 const loading = ref(false)
 const saving = ref(false)
 const errorMessage = ref('')
@@ -79,6 +80,27 @@ async function loadForms() {
   } finally {
     loading.value = false
   }
+}
+async function filterFormRecords() {
+  errorMessage.value = ''
+  loading.value = true
+  try {
+    const response = await api.schoolForms.list({
+      formType: recordFilters.formType || undefined,
+      schoolYear: recordFilters.schoolYear.trim() || undefined,
+      gradeLevel: recordFilters.gradeLevel.trim() || undefined,
+      section: recordFilters.section.trim() || undefined
+    })
+    records.value = response.data || []
+  } catch (error) {
+    showError(error, 'Could not filter Student Forms from the school server.')
+  } finally {
+    loading.value = false
+  }
+}
+async function clearRecordFilters() {
+  Object.assign(recordFilters, { formType: '', schoolYear: '', gradeLevel: '', section: '' })
+  await filterFormRecords()
 }
 async function loadFields() {
   if (!selectedFormTypeId.value) { fields.value = []; return }
@@ -268,6 +290,13 @@ onMounted(async () => {
 
       <section class="records-section">
         <div class="section-title"><div><h2>Saved Student Forms</h2><p>Records returned by the school API.</p></div><label class="record-search"><span class="sr-only">Search forms</span><input v-model="search" placeholder="Search form, year, grade, section"></label></div>
+        <div class="record-filters" aria-label="Filter Student Forms from the school API">
+          <label>Form type<select v-model="recordFilters.formType"><option value="">All forms</option><option v-for="type in formTypes" :key="type.formTypeId" :value="type.formCode">{{ type.formCode }} · {{ type.formTitle }}</option></select></label>
+          <label>School year<input v-model="recordFilters.schoolYear" placeholder="e.g. 2026-2027" @keydown.enter="filterFormRecords"></label>
+          <label>Grade level<input v-model="recordFilters.gradeLevel" placeholder="e.g. Grade 6" @keydown.enter="filterFormRecords"></label>
+          <label>Section<input v-model="recordFilters.section" placeholder="e.g. Rizal" @keydown.enter="filterFormRecords"></label>
+          <div class="record-filter-actions"><button class="action-button" type="button" :disabled="loading" @click="filterFormRecords">{{ loading ? 'Loading…' : 'Filter' }}</button><button class="quiet-button" type="button" :disabled="loading" @click="clearRecordFilters">Clear</button></div>
+        </div>
         <div class="table-card"><div class="table-header form-record-header"><span>Form</span><span>School year</span><span>Grade / section</span><span>Details</span><span></span></div>
           <article v-for="record in matchingRecords" :key="record.fileId" class="table-row form-record-row"><span><strong>{{ record.formType?.formCode || formTypes.find(type => type.formTypeId === record.formTypeId)?.formCode || 'Student form' }}</strong><small>{{ record.formType?.formTitle || formTypes.find(type => type.formTypeId === record.formTypeId)?.formTitle }}</small></span><span>{{ record.schoolYear }}</span><span>{{ [record.gradeLevel, record.section].filter(Boolean).join(' · ') || '—' }}</span><span>{{ record.details?.length ?? '—' }}</span><button class="text-button" type="button" @click="openRecord(record)">View</button></article>
           <div v-if="loading" class="empty">Loading Student Forms…</div>
@@ -307,4 +336,5 @@ onMounted(async () => {
 <style scoped>
 :global(.student-record-view .search-wrap),:global(.student-record-view .calendar-preview-row){display:none!important}
 .student-forms-workspace{display:grid;gap:22px;color:var(--tx)}.workspace-heading,.section-title{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}.workspace-heading h1{margin:2px 0 4px;font-size:30px;font-weight:550;letter-spacing:-.025em}.eyebrow{color:var(--pr);font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}.description,.section-title p{margin:0;color:var(--mt);font-size:13px}.section-title h2{margin:0 0 4px;font-size:17px;font-weight:600}.action-button,.quiet-button,.text-button,.close-button{min-height:38px;padding:8px 13px;border:1px solid var(--bd);border-radius:8px;background:var(--sf);color:var(--tx);font-weight:550;cursor:pointer}.action-button{border-color:var(--pr);background:var(--pr);color:#fff}.quiet-button:hover,.text-button:hover{border-color:var(--pr);color:var(--pr)}button:disabled{opacity:.55;cursor:not-allowed}.toolbar{display:flex;gap:8px}.toolbar label{flex:1}.toolbar input,.record-search input,.form-grid input,.form-grid select,.admin-fields-card input,.admin-fields-card select,.dynamic-field input,.dynamic-field textarea{width:100%;min-height:40px;padding:8px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx)}.table-card,.form-editor,.admin-fields-card{overflow:hidden;border:1px solid var(--bd);border-radius:12px;background:var(--sf)}.table-header,.table-row{display:grid;grid-template-columns:1.5fr 1fr 1fr 1.5fr;align-items:center;gap:12px;padding:12px 15px}.table-header{background:var(--hl);color:var(--mt);font-size:11px;font-weight:650;text-transform:uppercase}.table-row{min-height:58px;border-top:1px solid var(--bd);font-size:13px}.table-row strong{font-weight:600}.forms-layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(230px,.7fr);gap:16px;align-items:start}.form-editor,.admin-fields-card{padding:18px}.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0}.form-grid label,.admin-fields-card>label{display:grid;gap:6px;color:var(--mt);font-size:12px;font-weight:550}.form-grid .wide{grid-column:1/-1}.field-hint{color:var(--mt);font-size:11px;font-weight:400}.dynamic-fields{display:grid;gap:10px;margin:20px 0}.dynamic-fields h3{margin:0;font-size:14px}.dynamic-field{display:grid;gap:6px;color:var(--tx);font-size:12px;font-weight:550}.required{margin-left:5px;color:#ad3b32;font-size:10px;font-weight:500}.dynamic-field textarea{resize:vertical}.empty-inline{margin:0;color:var(--mt);font-size:13px}.admin-fields-card{display:grid;gap:14px}.checkbox-label{display:flex;align-items:center;gap:8px;color:var(--mt);font-size:12px}.checkbox-label input{width:auto}.records-section{display:grid;gap:12px}.record-search{width:min(300px,100%)}.form-record-header,.form-record-row{grid-template-columns:1.2fr 1fr 1.2fr .6fr auto}.form-record-row>span:first-child{display:grid;gap:3px}.form-record-row small{color:var(--mt);font-size:11px}.text-button{min-height:30px;padding:5px 10px;color:var(--pr)}.notice{padding:10px 13px;border-radius:8px;font-size:13px}.notice.error{background:var(--dt);color:var(--dn)}.notice.success{display:flex;justify-content:space-between;background:var(--pt);color:var(--pr)}.notice button{border:0;background:transparent;color:inherit;text-decoration:underline;cursor:pointer}.empty{padding:28px;color:var(--mt);text-align:center;font-size:13px}.dialog-backdrop{position:fixed;z-index:50;inset:0;display:grid;place-items:center;padding:16px;background:rgba(10,18,14,.5)}.dialog{width:min(720px,100%);max-height:min(92vh,900px);display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--bd);border-radius:14px;background:var(--sf);box-shadow:0 20px 50px #0003}.dialog header,.dialog footer{display:flex;align-items:center;gap:10px;padding:16px 20px;border-bottom:1px solid var(--bd)}.dialog header>div{flex:1}.dialog header h2{margin:0;font-size:20px}.dialog header p{margin:4px 0 0;color:var(--mt);font-size:12px}.dialog footer{justify-content:flex-end;border-top:1px solid var(--bd);border-bottom:0}.dialog footer span{flex:1;color:var(--mt);font-size:11px}.dialog-content{overflow:auto;padding:8px 20px 20px}.close-button{min-width:34px;min-height:34px;padding:0;font-size:22px}.record-dialog{width:min(600px,100%)}.detail-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px 0;border-bottom:1px solid var(--bd);font-size:13px}.detail-row>span,.detail-row small{color:var(--mt)}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}@media(max-width:760px){.forms-layout{grid-template-columns:1fr}.table-header,.table-row{grid-template-columns:1fr 1fr}.table-header span:nth-child(n+3),.table-row>span:nth-child(n+3){display:none}.form-record-header,.form-record-row{grid-template-columns:1fr 1fr auto}.form-record-header span:nth-child(3),.form-record-row>span:nth-child(3){display:none}.workspace-heading h1{font-size:24px}.dialog footer{flex-wrap:wrap}.dialog footer span{flex-basis:100%}}@media(max-width:520px){.form-grid{grid-template-columns:1fr}.form-grid .wide{grid-column:auto}.toolbar{flex-wrap:wrap}.toolbar label{flex-basis:100%}.workspace-heading{align-items:flex-start;flex-direction:column}}
+.record-filters{display:grid;grid-template-columns:repeat(4,minmax(120px,1fr)) auto;align-items:end;gap:10px;padding:12px;border:1px solid var(--bd);border-radius:10px;background:var(--sf)}.record-filters label{display:grid;gap:5px;color:var(--mt);font-size:11px;font-weight:600}.record-filters input,.record-filters select{width:100%;min-height:40px;padding:8px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx)}.record-filter-actions{display:flex;gap:7px}.record-filter-actions button{min-height:40px;padding:7px 11px}@media(max-width:900px){.record-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.record-filter-actions{grid-column:1/-1}}@media(max-width:520px){.record-filters{grid-template-columns:1fr}}
 </style>
