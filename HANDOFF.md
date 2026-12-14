@@ -1,15 +1,24 @@
 # Project handoff
 
-Updated: 2026-12-10 (Asia/Singapore)
+Updated: 2026-12-14 (Asia/Singapore)
 
 Keep this file as the running handoff for the Northfield School Files final project. At the end of future work sessions, add a dated entry with what changed, what was verified, current Git state, and the next useful steps.
 
 ## Project location and purpose
 
-- Project: `C:\Codex\ITE18\Final\Projects\student-components`
-- App: Northfield School Files, a Nuxt 4 / Vue 3 school file workspace recreation based on the supplied Figma prototype and course materials.
+- Project: `C:\Codex\ITE18\Final\Projects\student-components-configured`
+- App: Northfield School Files, a Nuxt 4 / Vue 3 frontend integrated with the sibling NestJS API for sign-in, students, Student Forms, and memorandums.
 - Main interface: `app/pages/index.vue`; global styles: `app/assets/css/main.css`; project guidance: `Teach_Rec.txt`; setup and limitations: `README.md`.
-- The app is a browser-only demo. File records, accounts, theme, and memoranda use browser storage. There is no server-side authentication or shared database.
+- Uploaded documents, folders, Trash, and file metadata remain browser-local. Student profiles, Student Form records, user accounts, and memorandums use the configured backend. Existing databases need the documented schema migrations before new backend features can work.
+
+## Current configured checkout status (2026-12-14)
+
+- This handoff belongs to branch `student-components-configured-v2` in `student-components-configured`; its checked-out base is `bcc41cc` (`Show saved student forms in folders`). The branch tracks `origin/student-components-configured-v2` at `https://github.com/erickespina/ITE18.git`.
+- Local frontend changes are uncommitted and unpushed: `app/pages/index.vue`, `app/components/StudentFormsWorkspace.vue`, `app/types/backend.ts`, `app/utils/backend-api.ts`, `README.md`, and `BACKEND_INTEGRATION.md`.
+- The sibling backend source at `C:\Codex\ITE18\Final\Projects\ite_18_backend-main\ite_18_backend-main` has local account-activation changes and is not a Git checkout in this workspace. No code has been deployed.
+- Recent local changes: removed seeded file demo rows and filter their nine legacy IDs from browser storage; restored rendering of the counted file rows; restricted the memo preview to file views; changed Files by type to horizontal bars; added an Admin-only student-delete control; added Admin account deactivate/reactivate controls and backend support.
+- Before account activation works against the deployed API, apply `database/migrations/2026-12-14-user-activation.sql` to its existing database, deploy the updated NestJS API, and deploy the frontend. Current accounts default to active; the backend blocks self-deactivation, last-active-Admin deactivation, inactive login, and inactive sessions.
+- `git diff --check` passed for the frontend checkout. No build or automated tests were run for these recent changes.
 
 ## Current product behavior
 
@@ -20,7 +29,7 @@ Keep this file as the running handoff for the Northfield School Files final proj
 - The login form has no Teacher/Admin selector. Sign-in finds the account by email and uses its saved role for access; users do not choose or gain a role on the login screen.
 - Demo passwords are hashed in the browser, but browser storage and client-side checks do not provide production security. Never use real passwords or sensitive student records in this demo.
 
-## Recent work and verification
+## Historical project history (predecessor `student-components` copy)
 
 - The local project folder was initialized as a Git repository on branch `main` and connected to `https://github.com/erickespina/ITE18.git`.
 - Initial commit pushed: `24d2f92` — `Initialize Northfield school files app`.
@@ -300,3 +309,16 @@ Reuse existing `form_types` and `form_fields` to define form templates; `file_de
 - This follow-up records the pushed branch state and its remaining backend requirement. The deployed Swagger screenshot confirms the endpoints and creator-only update/delete descriptions. The checked-in backend SQL schemas do not include the `memorandums` table, so confirm it is provisioned in the deployed database before relying on persistence. The local backend copy was not modified.
 - The latest frontend commit also updates the status banner and save dialog to identify server-backed memos and browser-local uploads. README and integration notes describe the new boundary.
 - The Add memorandum click issue remains **Not resolved** as recorded above. This API update does not claim to fix that separate UI issue. No live memo CRUD was exercised in this workspace.
+### 2026-12-14 — Remove dummy file entries
+
+- Removed the nine seeded demo file rows from `app/pages/index.vue`; a fresh browser file list now starts empty.
+- Added a one-time migration that filters the known legacy demo IDs (`sf1`, `sf2`, `agenda`, `form137`, `sf5`, `sf7`, `sf3`, `sf4`, `sf6`) from `northfield.v2.files` on app load, preserving other locally uploaded records.
+- Fixed the All files table: the configured branch had omitted the `v-for` that renders `shownFiles`, so folder counts and pagination reported file rows while the table displayed none. Restored the file row with selection, star, edit, delete, restore, and open actions.
+- Restricted the memo calendar/upcoming-events preview to file views (`All files`, `Recent`, `Starred`, and `Trash`) so it is not shown in Accounts, Students, Student Forms, Analytics, Help, or Settings.
+- Replaced the vertical pill-style Files by type visualization with horizontal bars, matching the Files by folder chart.
+- Added Active/Inactive account controls to backend mode and enabled the inactive list for both backend and browser-demo modes. Frontend calls Admin-only `PUT /api/users/:id` with `isActive`; the backend now persists the field, rejects inactive login and sessions, prevents self-deactivation, and protects the last active Admin.
+- Existing database deployment needs the additive migration `C:\Codex\ITE18\Final\Projects\ite_18_backend-main\ite_18_backend-main\database\migrations\2026-12-14-user-activation.sql` applied before the API version is deployed. Existing accounts default to active. Frontend/backend changes are local; no deploy or tests were run.
+- Added an Admin-only Delete action to the Students list with a confirmation dialog. The existing NestJS API already exposes an Admin-protected `DELETE /students/:id`; deleting a student preserves form detail values while the database clears their student link.
+- Updated README to describe an initially empty file list and CSV export for records without attachments.
+- This affects browser-local file rows only; it does not delete student form records from the backend database.
+- Changes are local and uncommitted/unpushed. No automated tests were run.

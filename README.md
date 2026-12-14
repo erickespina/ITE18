@@ -19,15 +19,16 @@ If dependencies are missing, install pnpm first, then run `pnpm install` and `pn
 
 - Green and white light theme with a saved dark mode toggle.
 - Live search across files, memorandum titles/details, and account names/usernames. File search also works in Trash.
-- Bulk upload for PDF, DOCX, and XLSX files up to 20 MB each; select files to download their attachments, with a CSV export for sample records.
+- Bulk upload for PDF, DOCX, and XLSX files up to 20 MB each; select files to download their attachments, with CSV export for file records that have no attachment.
 - Calendar for adding and managing memorandum reminders.
 - File insights with charts by folder and file type; charts respond to current search and file type filters.
 - File add, edit, star, delete, restore, sort, and filter actions; local demo sign-up and admin account approval.
+- Admin account controls to deactivate and reactivate school accounts; the server blocks self-deactivation and deactivation of the last active Admin.
 - Server-backed Students and Student Forms screens: add student profiles, create SF1–SF7 form records from backend-configured fields, and let Admins add fields for a form type.
 
 The interaction uses clear labels, keyboard focus states, simple feedback, and reversible actions where available, guided by the principles in ISO 9241-110:2020. This is a design reference, not a claim of formal standards compliance.
 
-In browser-demo mode, accounts, uploaded files, theme, and memorandum reminders are stored only in the current browser. Sign-in, student profiles, and Student Forms use the configured NestJS API. Use made-up demo details; do not enter real passwords or private student information into the browser-only demo. Sample file rows do not include document attachments.
+In browser-demo mode, accounts, uploaded files, theme, and memorandum reminders are stored only in the current browser. The file list starts empty. Sign-in, student profiles, and Student Forms use the configured NestJS API. Use made-up demo details; do not enter real passwords or private student information into the browser-only demo.
 
 ## Backend integration scaffold
 

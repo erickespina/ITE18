@@ -1,12 +1,14 @@
 # NestJS backend integration (frontend only)
 
-The sibling backend at `C:\Codex\ITE18\Final\Projects\ite_18_backend-main\ite_18_backend-main` is NestJS. This document and the typed client describe its current API. No backend files are changed here.
+The sibling backend at `C:\Codex\ITE18\Final\Projects\ite_18_backend-main\ite_18_backend-main` is NestJS. The typed client and sibling source describe the integration.
 
 ## Current frontend connection
 
-The app is titled **Student School Forms File Management System** and uses the NestJS API for sign-in, session restore, sign-out, password changes, Admin user listing/creation, student lookup/creation, Student Forms listing/creation, Admin form-field creation, and memorandum CRUD. JWTs stay in the current browser session. After API sign-in, it opens Student Forms. The API base defaults to `https://ite-18-backend.onrender.com`; set `NUXT_PUBLIC_API_BASE=` in `.env` to use the browser-only demo instead. For local backend testing, set it to `http://127.0.0.1:3001`.
+The app is titled **Student School Forms File Management System** and uses the NestJS API for sign-in, session restore, sign-out, password changes, Admin user listing/creation/activation, student lookup/creation, Student Forms listing/creation, Admin form-field creation, and memorandum CRUD. JWTs stay in the current browser session. After API sign-in, it opens Student Forms. The API base defaults to `https://ite-18-backend.onrender.com`; set `NUXT_PUBLIC_API_BASE=` in `.env` to use the browser-only demo instead. For local backend testing, set it to `http://127.0.0.1:3001`.
 
 The Student Forms screens use `GET/POST /api/students`, lookup routes, `GET /api/form-types`, `GET /api/form-types/:id/fields`, `POST /api/form-types/:id/fields`, `GET /api/files`, `POST /api/files`, and `GET /api/files/:id` to create and display records linked to students. The files in this workflow are structured school-form records, not uploaded document binaries.
+
+The Accounts screen can activate/deactivate users through Admin-only `PUT /api/users/:id` updates to `isActive`. The backend checks that an Admin cannot disable their own account or the last active Admin, rejects sign-in for inactive accounts, and invalidates their existing API sessions. Before deploying these API changes to an existing database, apply `ite_18_backend-main/database/migrations/2026-12-14-user-activation.sql`; it adds `users.is_active` with a `TRUE` default.
 
 The memo calendar calls `GET/POST /api/memorandums`, `GET /api/memorandums/:id`, `PATCH /api/memorandums/:id`, and `DELETE /api/memorandums/:id`. The NestJS source includes these routes and entity, but the checked-in `database/schema.sql` and `database/production_schema.sql` do not create the required `memorandums` table. The table must be provisioned before memo persistence can work. Uploaded documents, folders, star/Trash actions, and charts remain browser-local. Student profiles and school-form records are server-backed.
 

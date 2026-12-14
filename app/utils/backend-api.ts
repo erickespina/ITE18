@@ -115,7 +115,7 @@ export function useBackendApi() {
       get: (id: number) => request<BackendUser>(`/users/${id}`),
       create: (body: { username: string; email: string; password: string; role: BackendRole }) =>
         request<BackendUser>('/users', { method: 'POST', body }),
-      update: (id: number, body: Partial<{ email: string; password: string; role: BackendRole }>) =>
+      update: (id: number, body: Partial<{ email: string; password: string; role: BackendRole; isActive: boolean }>) =>
         request<BackendUser>(`/users/${id}`, { method: 'PUT', body }),
       remove: (id: number) => request<{ message: string }>(`/users/${id}`, { method: 'DELETE' })
     },
