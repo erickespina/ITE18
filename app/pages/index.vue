@@ -1,21 +1,18 @@
 <script setup lang="ts">
+import { storeToRefs } from 'pinia'
+import { useWorkspaceStore, type FileType, type Memo, type SchoolAccount, type SchoolFile, type View } from '~/stores/workspace'
 definePageMeta({ layout: false })
 useHead({ title: 'Student School Forms File Management System', meta: [{ name: 'description', content: 'Manage student profiles and school form records.' }] })
 const backend = useBackendApi()
 import type { BackendFileRecord } from '~/types/backend'
 
-type FileType = 'pdf' | 'docx' | 'xlsx'
-type View = 'all' | 'recent' | 'starred' | 'trash' | 'students' | 'studentForms' | 'accounts' | 'calendar' | 'analytics' | 'help' | 'settings'
-type AccountStatus = 'pending' | 'active' | 'inactive' | 'denied'
-type SchoolFile = { id: string; name: string; type: FileType; folder: number; year: string; description: string; keywords: string; size: number; modifiedAt: number; uploadedBy: string; starred: boolean; trashed: boolean; attachmentName?: string }
-type SchoolAccount = { id: string; name: string; username: string; salt: string; hash: string; role: 'admin' | 'teacher'; status: AccountStatus; createdAt: number }
-type Memo = { id: string; title: string; date: string; details: string; creatorId?: string }
+const workspace = useWorkspaceStore()
+const { files, accounts, memos, signedInUser, customFolders, currentView, query, typeFilter, sortBy, displayMode, activeFolder, theme } = storeToRefs(workspace)
 const defaultFolders: [string,string][] = [
   ['School Form 1','School register'],['School Form 2','Daily attendance'],['School Form 3','Books issued & returned'],
   ['School Form 4','Monthly movement'],['School Form 5','Promotion & proficiency'],['School Form 6','Promotion summary'],
   ['School Form 7','Personnel assignment'],['Form 137','Permanent record templates'],['Administrative Records','Memos & school reports']
 ]
-const customFolders = ref<[string,string][]>([])
 const folders = computed(() => [...defaultFolders, ...customFolders.value])
 const legacyDemoFileIds = new Set(['sf1','sf2','agenda','form137','sf5','sf7','sf3','sf4','sf6'])
 const views: { id:View; label:string; icon:string }[] = [{id:'all',label:'All files',icon:'folder'},{id:'recent',label:'Recent files',icon:'clock'},{id:'starred',label:'Starred',icon:'star'},{id:'trash',label:'Trash',icon:'trash'}]
@@ -26,7 +23,7 @@ const demoMemos: Memo[] = [
 ]
 const keys = { files:'northfield.v2.files', folders:'northfield.v2.folders', accounts:'northfield.v2.accounts', memos:'northfield.v2.memos', theme:'northfield.v2.theme', session:'northfield.v2.session', remembered:'northfield.v2.remembered' }
 
-const files = ref<SchoolFile[]>([]), accounts = ref<SchoolAccount[]>([]), memos = ref<Memo[]>([]), signedInUser = ref<SchoolAccount|null>(null), ready = ref(false)
+const ready = ref(false)
 const backendFormRecords = ref<BackendFileRecord[]>([]), backendFormRecordsError = ref(''), selectedBackendForm = ref<BackendFileRecord|null>(null)
 const signupMode = ref(false), showPassword = ref(false), signupShowPassword = ref(false)
 const loginForm = reactive({ username:'', password:'', remember:false }), signupForm = reactive({ name:'', username:'', password:'', confirm:'' })
@@ -43,9 +40,7 @@ const passwordStrength = computed(() => {
   const level=score<=2?{label:'Weak',className:'weak'}:score<=3?{label:'Moderate',className:'moderate'}:{label:'Strong',className:'strong'}
   return {score,...level}
 })
-const currentView = ref<View>('all'), query = ref(''), typeFilter = ref<FileType|''>(''), sortBy = ref<'modified'|'name'|'size'>('modified')
-const displayMode = ref<'list'|'tiles'>('list')
-const activeFolder = ref<number|null>(null), page = ref(1), theme = ref<'light'|'dark'>('light'), sidebarOpen = ref(false)
+const page = ref(1), sidebarOpen = ref(false)
 const fileDialogOpen = ref(false), editingFileId = ref<string|null>(null), selectedUpload = ref<File|null>(null), filePicker = ref<HTMLInputElement|null>(null), bulkPicker = ref<HTMLInputElement|null>(null), fileError = ref('')
 const fileForm = reactive({ name:'', folder:0, year:'2026–2027', description:'', keywords:'' })
 const confirmFile = ref<SchoolFile|null>(null), permanentDelete = ref(false), toastMessage = ref('')
