@@ -31,6 +31,18 @@ const backendFormRecords = ref<BackendFileRecord[]>([]), backendFormRecordsError
 const signupMode = ref(false), showPassword = ref(false), signupShowPassword = ref(false)
 const loginForm = reactive({ username:'', password:'', remember:false }), signupForm = reactive({ name:'', username:'', password:'', confirm:'' })
 const loginError = ref(''), loginNotice = ref(''), signupError = ref('')
+const passwordStrength = computed(() => {
+  const password=signupForm.password
+  if(!password)return {score:0,label:'',className:''}
+  let score=0
+  if(password.length>=8)score++
+  if(password.length>=12)score++
+  if(/[a-z]/.test(password)&&/[A-Z]/.test(password))score++
+  if(/\d/.test(password))score++
+  if(/[^A-Za-z0-9]/.test(password))score++
+  const level=score<=2?{label:'Weak',className:'weak'}:score<=3?{label:'Moderate',className:'moderate'}:{label:'Strong',className:'strong'}
+  return {score,...level}
+})
 const currentView = ref<View>('all'), query = ref(''), typeFilter = ref<FileType|''>(''), sortBy = ref<'modified'|'name'|'size'>('modified')
 const displayMode = ref<'list'|'tiles'>('list')
 const activeFolder = ref<number|null>(null), page = ref(1), theme = ref<'light'|'dark'>('light'), sidebarOpen = ref(false)
@@ -150,7 +162,7 @@ async function downloadSelected(){const selected=files.value.filter(file=>select
 function bytesToHex(value:ArrayBuffer){return [...new Uint8Array(value)].map(v=>v.toString(16).padStart(2,'0')).join('')}
 async function passwordHash(password:string,salt:string){const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveBits']);const bits=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:new TextEncoder().encode(salt),iterations:100000},key,256);return bytesToHex(bits)}
 async function createAccount(){signupError.value='';if(backendMode.value){signupError.value='Self-registration is not enabled by the school server. Ask an Admin to create your account.';return}const name=signupForm.name.trim(),username=signupForm.username.trim().toLowerCase(),valid=/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(username)
-  if(name.length<2){signupError.value='Enter your full name.';return}if(!valid){signupError.value='Enter your school-issued email address.';return}if(accounts.value.some(a=>a.username===username)){signupError.value='That email is already registered.';return}if(signupForm.password.length<8){signupError.value='Password must be at least 8 characters.';return}if(signupForm.password!==signupForm.confirm){signupError.value='Passwords do not match.';return}
+  if(name.length<2){signupError.value='Enter your full name.';return}if(!valid){signupError.value='Enter your school-issued email address.';return}if(accounts.value.some(a=>a.username===username)){signupError.value='That email is already registered.';return}if(signupForm.password.length<8){signupError.value='Password must be at least 8 characters.';return}if(passwordStrength.value.score<3){signupError.value='Choose a stronger password. Use at least 8 characters with a mix of uppercase and lowercase letters, numbers, or symbols.';return}if(signupForm.password!==signupForm.confirm){signupError.value='Passwords do not match.';return}
   const first=accounts.value.length===0,salt=bytesToHex(crypto.getRandomValues(new Uint8Array(16)).buffer),account:SchoolAccount={id:crypto.randomUUID(),name,username,salt,hash:await passwordHash(signupForm.password,salt),role:first?'admin':'teacher',status:first?'active':'pending',createdAt:Date.now()}
   accounts.value=[...accounts.value,account];saveAccounts();Object.assign(signupForm,{name:'',username:'',password:'',confirm:''})
   signupMode.value=false;loginForm.username=username;loginForm.password='';loginForm.remember=false;loginError.value=''
@@ -164,7 +176,7 @@ async function loadBackendUsers(){backendUserError.value='';try{const response=a
 async function setBackendAccountActive(id:string,isActive:boolean){
   if(!backendMode.value||!isAdmin.value||id===signedInUser.value?.id)return
   const target=accounts.value.find(account=>account.id===id)
-  if(!target||target.role!=='admin')return
+  if(!target||target.role!=='teacher')return
   backendUserError.value=''
   try{
     const response=await backend.users.update(Number(id),{isActive})
@@ -176,7 +188,7 @@ async function setBackendAccountActive(id:string,isActive:boolean){
 }
 function openBackendUserDialog(){Object.assign(backendUserForm,{username:'',email:'',password:'',role:'teacher'});backendUserError.value='';backendUserDialogOpen.value=true}
 async function createBackendUser(){backendUserError.value='';if(!/^[A-Za-z0-9_]{3,40}$/.test(backendUserForm.username)){backendUserError.value='Username must be 3–40 letters, numbers, or underscores.';return}if(backendUserForm.password.length<8||!/^(?=.*[A-Za-z])(?=.*\d).+$/.test(backendUserForm.password)){backendUserError.value='Password must be at least 8 characters and include letters and numbers.';return}backendUserSaving.value=true;try{const response=await backend.users.create({...backendUserForm});if(response.data)accounts.value=[...accounts.value,fromBackendUser(response.data)];backendUserDialogOpen.value=false;notify('Account created on the school server.')}catch(error){backendUserError.value=error instanceof Error?error.message:'Could not create the account.'}finally{backendUserSaving.value=false}}
-function toggleAccount(id:string){if(!isAdmin.value)return;const target=accounts.value.find(a=>a.id===id);if(!target||target.role!=='admin'||target.id===signedInUser.value?.id)return;accounts.value=accounts.value.map(a=>a.id!==id?a:{...a,status:a.status==='active'?'inactive':'active'});saveAccounts();notify('Account access updated.')}
+function toggleAccount(id:string){if(!isAdmin.value)return;const target=accounts.value.find(a=>a.id===id);if(!target||target.role!=='teacher'||target.id===signedInUser.value?.id)return;accounts.value=accounts.value.map(a=>a.id!==id?a:{...a,status:a.status==='active'?'inactive':'active'});saveAccounts();notify('Account access updated.')}
 function approveAccountRequest(id:string,role:'teacher'|'admin'){if(!isAdmin.value)return;const account=accounts.value.find(a=>a.id===id);if(!account||account.status!=='pending')return;accounts.value=accounts.value.map(a=>a.id===id?{...a,role,status:'active'}:a);saveAccounts();notify(role==='admin'?'Admin account approved.':'Teacher account approved.')}
 function denyAccountRequest(id:string){if(!isAdmin.value)return;const account=accounts.value.find(a=>a.id===id);if(!account||account.status!=='pending')return;accounts.value=accounts.value.map(a=>a.id===id?{...a,status:'denied'}:a);saveAccounts();notify('Account request denied.')}
 function reconsiderAccountRequest(id:string){if(!isAdmin.value)return;const account=accounts.value.find(a=>a.id===id);if(!account||account.status!=='denied')return;accounts.value=accounts.value.map(a=>a.id===id?{...a,status:'pending'}:a);saveAccounts();notify('Account request returned to Pending approval.')}
@@ -240,7 +252,7 @@ watch([query,typeFilter,sortBy,currentView,activeFolder],()=>{page.value=1})
           <label for="signup-name">Full name</label><div class="input-shell"><input id="signup-name" v-model="signupForm.name" autocomplete="name" placeholder="Your full name" required></div>
           <label for="signup-username">School email address</label><div class="input-shell"><NorthfieldIcon name="mail" /><input id="signup-username" v-model="signupForm.username" type="email" autocomplete="email" placeholder="name@school.edu" required></div>
           <p v-if="!isFirstAccount" class="signup-review-note">Your request stays pending until an Admin verifies it. You cannot choose or grant your own role.</p>
-          <label for="signup-password">Password</label><div class="input-shell"><NorthfieldIcon name="lock" /><input id="signup-password" v-model="signupForm.password" :type="signupShowPassword?'text':'password'" autocomplete="new-password" placeholder="At least 8 characters" required><button class="icon-button" type="button" aria-label="Show or hide password" @click="signupShowPassword=!signupShowPassword"><NorthfieldIcon :name="signupShowPassword?'eyeoff':'eye'" /></button></div>
+          <label for="signup-password">Password</label><div class="input-shell"><NorthfieldIcon name="lock" /><input id="signup-password" v-model="signupForm.password" :type="signupShowPassword?'text':'password'" autocomplete="new-password" placeholder="At least 8 characters" required><button class="icon-button" type="button" aria-label="Show or hide password" @click="signupShowPassword=!signupShowPassword"><NorthfieldIcon :name="signupShowPassword?'eyeoff':'eye'" /></button></div><div v-if="signupForm.password" class="password-strength" :class="passwordStrength.className" aria-live="polite"><div class="strength-meter" role="img" :aria-label="`Password strength: ${passwordStrength.label}`"><i v-for="level in 4" :key="level" :class="{ filled:passwordStrength.score>=level }"></i></div><span>{{ passwordStrength.label }} password</span></div>
           <label for="signup-confirm">Confirm password</label><div class="input-shell"><NorthfieldIcon name="lock" /><input id="signup-confirm" v-model="signupForm.confirm" :type="signupShowPassword?'text':'password'" autocomplete="new-password" placeholder="Repeat your password" required></div>
           <button class="primary-button full-button" type="submit"><NorthfieldIcon name="check" :size="16" />{{ isFirstAccount?'Create Admin account':'Submit access request' }}</button><p class="switch-auth">Already have an account? <button class="link-button" type="button" @click="signupMode=false;signupError=''">Sign in</button></p>
         </form>
@@ -288,14 +300,14 @@ watch([query,typeFilter,sortBy,currentView,activeFolder],()=>{page.value=1})
             <section class="account-group" aria-labelledby="active-accounts-heading">
               <div class="section-heading"><div><h2 id="active-accounts-heading">Active accounts <span class="count-pill">{{ activeAccounts.length }}</span></h2><p class="muted-text">{{ backendMode?'Loaded from the school server. Admins can deactivate accounts.':'These accounts are approved and can sign in.' }}</p></div></div>
               <div class="account-list">
-                <div v-for="account in visibleActiveAccounts" :key="account.id" class="account-row"><span class="avatar">{{ initials(account.name) }}</span><span class="account-details"><strong>{{ account.name }} <small v-if="account.id===signedInUser?.id">You</small></strong><small>{{ account.username }} · {{ account.role==='admin'?'Admin':'Teacher' }}</small></span><span class="account-status active-status">Active</span><button v-if="account.role==='admin'&&account.id!==signedInUser?.id" class="link-button" type="button" @click="backendMode?setBackendAccountActive(account.id,false):toggleAccount(account.id)">Deactivate</button></div>
+                <div v-for="account in visibleActiveAccounts" :key="account.id" class="account-row"><span class="avatar">{{ initials(account.name) }}</span><span class="account-details"><strong>{{ account.name }} <small v-if="account.id===signedInUser?.id">You</small></strong><small>{{ account.username }} · {{ account.role==='admin'?'Admin':'Teacher' }}</small></span><span class="account-status active-status">Active</span><button v-if="isAdmin&&account.role==='teacher'" class="link-button" type="button" @click="backendMode?setBackendAccountActive(account.id,false):toggleAccount(account.id)">Deactivate</button></div>
                 <div v-if="!visibleActiveAccounts.length" class="empty-state"><strong>{{ activeAccounts.length?'No matching accounts.':'No active accounts.' }}</strong></div>
               </div>
             </section>
             <section class="account-group" aria-labelledby="inactive-accounts-heading">
               <div class="section-heading"><div><h2 id="inactive-accounts-heading">Inactive accounts <span class="count-pill">{{ inactiveAccounts.length }}</span></h2><p class="muted-text">{{ backendMode?'These accounts are paused on the school server and cannot sign in.':'These accounts are paused and cannot sign in.' }}</p></div></div>
               <div class="account-list">
-                <div v-for="account in visibleInactiveAccounts" :key="account.id" class="account-row"><span class="avatar">{{ initials(account.name) }}</span><span class="account-details"><strong>{{ account.name }}</strong><small>{{ account.username }} · {{ account.role==='admin'?'Admin':'Teacher' }}</small></span><span class="account-status inactive-status">Inactive</span><button v-if="account.role==='admin'" class="link-button" type="button" @click="backendMode?setBackendAccountActive(account.id,true):toggleAccount(account.id)">Reactivate</button></div>
+                <div v-for="account in visibleInactiveAccounts" :key="account.id" class="account-row"><span class="avatar">{{ initials(account.name) }}</span><span class="account-details"><strong>{{ account.name }}</strong><small>{{ account.username }} · {{ account.role==='admin'?'Admin':'Teacher' }}</small></span><span class="account-status inactive-status">Inactive</span><button v-if="isAdmin&&account.role==='teacher'" class="link-button" type="button" @click="backendMode?setBackendAccountActive(account.id,true):toggleAccount(account.id)">Reactivate</button></div>
                 <div v-if="!visibleInactiveAccounts.length" class="empty-state"><strong>{{ inactiveAccounts.length?'No matching accounts.':'No inactive accounts.' }}</strong></div>
               </div>
             </section>
@@ -343,6 +355,7 @@ watch([query,typeFilter,sortBy,currentView,activeFolder],()=>{page.value=1})
 </template>
 
 <style>
+.password-strength{display:flex;align-items:center;gap:10px;margin:-2px 0 10px;color:var(--mt);font-size:12px}.strength-meter{display:flex;gap:4px}.strength-meter i{width:26px;height:4px;border-radius:4px;background:var(--bd)}.password-strength.weak{color:#c2413a}.password-strength.weak .filled{background:#dc5148}.password-strength.moderate{color:#9a6700}.password-strength.moderate .filled{background:#e0a526}.password-strength.strong{color:#21834b}.password-strength.strong .filled{background:#2da562}
 :root{color-scheme:light;--bg:#f4f8f5;--sf:#fff;--tx:#18332a;--mt:#52685d;--bd:#d5e3da;--pr:#28734f;--pt:#e3f3e9;--nav:#183b2c;--dn:#b42318;--dt:#fef0ee;--hl:#eff8f2}
 *{box-sizing:border-box}html,body{min-height:100%;margin:0;background:var(--bg)}body{font:14px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--tx)}button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}button:disabled{opacity:.55;cursor:not-allowed}:focus-visible{outline:2px solid var(--pr);outline-offset:2px}
 .northfield{min-height:100vh;background:var(--bg);color:var(--tx);--chart-orange:#FF7000}.northfield.theme-dark{color-scheme:dark;--bg:#101a15;--sf:#18271f;--tx:#edf7f0;--mt:#a8b9ad;--bd:#304338;--pr:#75c99a;--pt:#203c2c;--nav:#10251a;--dn:#ff7770;--dt:#3d2420;--hl:#223b2c}.northfield svg{flex:none}
