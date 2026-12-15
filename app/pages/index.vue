@@ -79,12 +79,10 @@ const visibleBackendForms = computed(() => {
 const folderCounts = computed(() => folders.value.map((_,i) => files.value.filter(f => !f.trashed && f.folder === i).length + mappedBackendForms.value.filter(item=>item.folder===i).length))
 const pendingAccounts = computed(() => accounts.value.filter(a => a.status === 'pending'))
 const activeAccounts = computed(() => accounts.value.filter(a => a.status === 'active'))
-const inactiveAccounts = computed(() => accounts.value.filter(a => a.status === 'inactive'))
 const deniedAccounts = computed(() => accounts.value.filter(a => a.status === 'denied'))
 const matchingAccounts = (list:SchoolAccount[]) => list.filter(account => `${account.name} ${account.username} ${account.role} ${account.status}`.toLowerCase().includes(query.value.trim().toLowerCase()))
 const visiblePendingAccounts = computed(() => matchingAccounts(pendingAccounts.value))
 const visibleActiveAccounts = computed(() => matchingAccounts(activeAccounts.value))
-const visibleInactiveAccounts = computed(() => matchingAccounts(inactiveAccounts.value))
 const visibleDeniedAccounts = computed(() => matchingAccounts(deniedAccounts.value))
 const storagePercent = computed(() => storageUsed.value && storageQuota.value ? Math.min(100, Math.max(1, storageUsed.value/storageQuota.value*100)) : 0)
 const visibleMemos = computed(() => [...memos.value].sort((a,b)=>a.date.localeCompare(b.date)))
@@ -166,24 +164,10 @@ async function createAccount(){signupError.value='';if(backendMode.value){signup
 async function signIn(){loginError.value='';loginNotice.value='';if(backendMode.value){try{const response=await backend.auth.login({username:loginForm.username.trim(),password:loginForm.password});if(!response.data?.token)throw new Error('The server did not return a sign-in token.');const profile=await backend.auth.me(),user=profile.data;if(!user)throw new Error('The server did not return the signed-in user.');const account:SchoolAccount={id:String(user.userId),name:user.username,username:user.email||user.username,salt:'',hash:'',role:user.role,status:'active',createdAt:Date.now()};backendError.value='';await enterWorkspace(account,false);return}catch(error){backend.auth.logout();loginError.value=error instanceof Error?error.message:'Could not sign in to the school server.';return}}const account=accounts.value.find(a=>a.username===loginForm.username.trim().toLowerCase());if(!account){loginError.value='No account found. Check your username or create an account.';return}if(account.status==='pending'){loginError.value='Your account is waiting for approval by the school admin.';return}if(account.status==='denied'){loginError.value='This account request was denied. Contact the school admin if you think this was a mistake.';return}if(account.status==='inactive'){loginError.value='This account is inactive. Ask your school admin for help.';return}if(await passwordHash(loginForm.password,account.salt)!==account.hash){loginError.value='That username or password does not match.';return}await enterWorkspace(account,loginForm.remember)}
 async function enterWorkspace(account:SchoolAccount,remember:boolean){signedInUser.value=account;if(!backendMode.value){sessionStorage.setItem(keys.session,account.id);localStorage.removeItem(keys.remembered);if(remember){localStorage.setItem(keys.remembered,account.id);sessionStorage.removeItem(keys.session)}}currentView.value=backendMode.value?'studentForms':'all';activeFolder.value=null}
 function signOut(){if(backendMode.value)backend.auth.logout();signedInUser.value=null;sessionStorage.removeItem(keys.session);localStorage.removeItem(keys.remembered);currentView.value='all';signupMode.value=false;loginForm.password=''}
-function fromBackendUser(user:{userId:number;username:string;email:string;role:'admin'|'teacher';isActive?:boolean;createdAt:string}):SchoolAccount{return{id:String(user.userId),name:user.username,username:user.email,salt:'',hash:'',role:user.role,status:user.isActive===false?'inactive':'active',createdAt:new Date(user.createdAt).getTime()||Date.now()}}
+function fromBackendUser(user:{userId:number;username:string;email:string;role:'admin'|'teacher';createdAt:string}):SchoolAccount{return{id:String(user.userId),name:user.username,username:user.email,salt:'',hash:'',role:user.role,status:'active',createdAt:new Date(user.createdAt).getTime()||Date.now()}}
 async function loadBackendUsers(){backendUserError.value='';try{const response=await backend.users.list();accounts.value=(response.data||[]).map(fromBackendUser)}catch(error){backendUserError.value=error instanceof Error?error.message:'Could not load accounts from the school server.'}}
-async function setBackendAccountActive(id:string,isActive:boolean){
-  if(!backendMode.value||!isAdmin.value||id===signedInUser.value?.id)return
-  const target=accounts.value.find(account=>account.id===id)
-  if(!target||target.role!=='teacher')return
-  backendUserError.value=''
-  try{
-    const response=await backend.users.update(Number(id),{isActive})
-    const updated=response.data
-    if(!updated||updated.isActive!==isActive)throw new Error('The school API does not support account activation yet. Apply the backend migration and deploy the API update.')
-    accounts.value=accounts.value.map(account=>account.id===id?fromBackendUser(updated):account)
-    notify(isActive?'Account activated.':'Account deactivated.')
-  }catch(error){backendUserError.value=error instanceof Error?error.message:'Could not update the account status.'}
-}
 function openBackendUserDialog(){Object.assign(backendUserForm,{username:'',email:'',password:'',role:'teacher'});backendUserError.value='';backendUserDialogOpen.value=true}
 async function createBackendUser(){backendUserError.value='';if(!/^[A-Za-z0-9_]{3,40}$/.test(backendUserForm.username)){backendUserError.value='Username must be 3–40 letters, numbers, or underscores.';return}if(backendUserForm.password.length<8||!/^(?=.*[A-Za-z])(?=.*\d).+$/.test(backendUserForm.password)){backendUserError.value='Password must be at least 8 characters and include letters and numbers.';return}backendUserSaving.value=true;try{const response=await backend.users.create({...backendUserForm});if(response.data)accounts.value=[...accounts.value,fromBackendUser(response.data)];backendUserDialogOpen.value=false;notify('Account created on the school server.')}catch(error){backendUserError.value=error instanceof Error?error.message:'Could not create the account.'}finally{backendUserSaving.value=false}}
-function toggleAccount(id:string){if(!isAdmin.value)return;const target=accounts.value.find(a=>a.id===id);if(!target||target.role!=='teacher'||target.id===signedInUser.value?.id)return;accounts.value=accounts.value.map(a=>a.id!==id?a:{...a,status:a.status==='active'?'inactive':'active'});saveAccounts();notify('Account access updated.')}
 function approveAccountRequest(id:string,role:'teacher'|'admin'){if(!isAdmin.value)return;const account=accounts.value.find(a=>a.id===id);if(!account||account.status!=='pending')return;accounts.value=accounts.value.map(a=>a.id===id?{...a,role,status:'active'}:a);saveAccounts();notify(role==='admin'?'Admin account approved.':'Teacher account approved.')}
 function denyAccountRequest(id:string){if(!isAdmin.value)return;const account=accounts.value.find(a=>a.id===id);if(!account||account.status!=='pending')return;accounts.value=accounts.value.map(a=>a.id===id?{...a,status:'denied'}:a);saveAccounts();notify('Account request denied.')}
 function reconsiderAccountRequest(id:string){if(!isAdmin.value)return;const account=accounts.value.find(a=>a.id===id);if(!account||account.status!=='denied')return;accounts.value=accounts.value.map(a=>a.id===id?{...a,status:'pending'}:a);saveAccounts();notify('Account request returned to Pending approval.')}
@@ -293,17 +277,10 @@ watch([query,typeFilter,sortBy,currentView,activeFolder],()=>{page.value=1})
               </div>
             </section>
             <section class="account-group" aria-labelledby="active-accounts-heading">
-              <div class="section-heading"><div><h2 id="active-accounts-heading">Active accounts <span class="count-pill">{{ activeAccounts.length }}</span></h2><p class="muted-text">{{ backendMode?'Loaded from the school server. Admins can deactivate accounts.':'These accounts are approved and can sign in.' }}</p></div></div>
+              <div class="section-heading"><div><h2 id="active-accounts-heading">Active accounts <span class="count-pill">{{ activeAccounts.length }}</span></h2><p class="muted-text">{{ backendMode?'Loaded from the school server.':'These accounts are approved and can sign in.' }}</p></div></div>
               <div class="account-list">
-                <div v-for="account in visibleActiveAccounts" :key="account.id" class="account-row"><span class="avatar">{{ initials(account.name) }}</span><span class="account-details"><strong>{{ account.name }} <small v-if="account.id===signedInUser?.id">You</small></strong><small>{{ account.username }} · {{ account.role==='admin'?'Admin':'Teacher' }}</small></span><span class="account-status active-status">Active</span><button v-if="isAdmin&&account.role==='teacher'" class="link-button" type="button" @click="backendMode?setBackendAccountActive(account.id,false):toggleAccount(account.id)">Deactivate</button></div>
+                <div v-for="account in visibleActiveAccounts" :key="account.id" class="account-row"><span class="avatar">{{ initials(account.name) }}</span><span class="account-details"><strong>{{ account.name }} <small v-if="account.id===signedInUser?.id">You</small></strong><small>{{ account.username }} · {{ account.role==='admin'?'Admin':'Teacher' }}</small></span><span class="account-status active-status">Active</span></div>
                 <div v-if="!visibleActiveAccounts.length" class="empty-state"><strong>{{ activeAccounts.length?'No matching accounts.':'No active accounts.' }}</strong></div>
-              </div>
-            </section>
-            <section class="account-group" aria-labelledby="inactive-accounts-heading">
-              <div class="section-heading"><div><h2 id="inactive-accounts-heading">Inactive accounts <span class="count-pill">{{ inactiveAccounts.length }}</span></h2><p class="muted-text">{{ backendMode?'These accounts are paused on the school server and cannot sign in.':'These accounts are paused and cannot sign in.' }}</p></div></div>
-              <div class="account-list">
-                <div v-for="account in visibleInactiveAccounts" :key="account.id" class="account-row"><span class="avatar">{{ initials(account.name) }}</span><span class="account-details"><strong>{{ account.name }}</strong><small>{{ account.username }} · {{ account.role==='admin'?'Admin':'Teacher' }}</small></span><span class="account-status inactive-status">Inactive</span><button v-if="isAdmin&&account.role==='teacher'" class="link-button" type="button" @click="backendMode?setBackendAccountActive(account.id,true):toggleAccount(account.id)">Reactivate</button></div>
-                <div v-if="!visibleInactiveAccounts.length" class="empty-state"><strong>{{ inactiveAccounts.length?'No matching accounts.':'No inactive accounts.' }}</strong></div>
               </div>
             </section>
             <section v-if="!backendMode" class="account-group" aria-labelledby="denied-accounts-heading">

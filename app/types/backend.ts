@@ -24,7 +24,6 @@ export type BackendUser = {
   username: string
   email: string
   role: BackendRole
-  isActive: boolean
   createdAt: string
 }
 
