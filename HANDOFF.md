@@ -322,3 +322,59 @@ Reuse existing `form_types` and `form_fields` to define form templates; `file_de
 - Updated README to describe an initially empty file list and CSV export for records without attachments.
 - This affects browser-local file rows only; it does not delete student form records from the backend database.
 - Changes are local and uncommitted/unpushed. No automated tests were run.
+
+### 2026-12-14 — Add registration password strength check
+
+- Added a live Weak/Moderate/Strong strength label and meter to account registration. Strength considers length and character variety; weak passwords are blocked at submission with guidance to choose a stronger password.
+- This is frontend validation for the browser-based registration flow. The backend password policy was not changed.
+- No build or automated tests were run. Changes are local and uncommitted/unpushed.
+
+### 2026-12-14 — Clarify Admin account activation controls
+
+- Initial interpretation limited activation controls to Admin targets; that was not the intended behavior and was corrected on 2026-12-15.
+- Current Git status at that time: `HANDOFF.md` and `app/pages/index.vue` were modified locally on `student-components-configured-v2`; those changes had not been committed or pushed. No build or automated tests were run.
+
+### 2026-12-15 — Let Admins manage Teacher account access
+
+- Corrected the Accounts screen so a signed-in Admin sees Deactivate for active Teacher accounts and Reactivate for inactive Teacher accounts. These controls are hidden for Admin accounts and for non-Admin viewers.
+- Updated both backend and browser-demo handlers to allow only Admin actors to change Teacher account status. Admin accounts cannot be changed through these controls.
+- Local changes are in `app/pages/index.vue` and `HANDOFF.md` on `student-components-configured-v2`; not committed or pushed. No build or automated tests were run.
+
+### 2026-12-15 — Soften dark theme colors
+
+- Replaced the green-black background and bright green accent with charcoal/slate surfaces, softer neutral text, muted sage accents, and a subdued warm chart accent for a calmer dark appearance. Updated the Settings dark-mode swatch to match.
+- No build or visual browser check was run. Changes are local and uncommitted/unpushed.
+
+### 2026-12-15 — Add Pinia workspace state
+
+- Added `pinia` and the official `@pinia/nuxt` module, registered the Nuxt module, and created `app/stores/workspace.ts` as the shared workspace store.
+- Migrated shared session/user, files, accounts, memos, custom folders, current view, search/filter/sort, display mode, active folder, and theme state from the main page into Pinia. Browser storage and API behavior remain managed by existing page actions.
+- This implements the state-management architecture described as planned in the frontend report; the report's current-implementation section had accurately stated that earlier code used local Vue state instead.
+- Dependency installation and `pnpm run build` completed successfully; `git diff --check` passed. No automated tests were run.
+- Implementation was committed and pushed to `origin/student-components-configured-v2` as `342a535` (`Add Pinia workspace store`). This handoff update is local and uncommitted.
+
+### 2026-12-15 — Diagnose deployed account activation failure
+
+- Checked the configured frontend request: account activation sends `PUT /api/users/:id` with `{ isActive }`.
+- The deployed API health endpoint returned success with database status `ok`. Its public Swagger schema for `UpdateUserDto` lists `email`, `role`, and `password`, but not `isActive`; the currently deployed API therefore does not expose the local activation update yet.
+- The local NestJS backend source includes `isActive` on the user entity and update DTO, and the required additive migration is `database/migrations/2026-12-14-user-activation.sql`. The existing database must receive this migration and the updated API must be deployed. Confirm Swagger lists `isActive` after deployment, then retry from the frontend. Check backend deployment logs for the specific 500 cause if it persists.
+- No remote database or deployment settings were changed. Diagnosis recorded locally; this handoff update is not committed/pushed.
+
+### 2026-12-15 — Remove account activation controls from frontend
+
+- Removed Teacher Deactivate/Reactivate controls and the frontend `PUT /api/users/:id` activation call. The Accounts page is back to listing active accounts without account activation controls; Admin account listing/creation remains.
+- Removed `isActive` from the frontend user/update DTO types. Backend source and deployment were not changed; account activation must be handled by the backend team if it is needed later.
+- `app/pages/index.vue`, `app/types/backend.ts`, and `app/utils/backend-api.ts` were committed and pushed as `e9045d4` (`Remove frontend account activation controls`) on `student-components-configured-v2`. `pnpm run build` completed successfully; no automated tests were run.
+
+### 2026-12-15 — Add custom-folder deletion
+
+- Added a trash button to custom folder cards and a confirmation dialog. Built-in school folders cannot be deleted.
+- Deleting a custom folder preserves its files by moving them to Administrative Records, adjusts the remaining folder indexes, and returns to All files if the deleted folder was open.
+- `pnpm run build` completed successfully and `git diff --check` passed. The folder-delete implementation and this handoff entry are local and uncommitted/unpushed.
+
+### 2026-12-17 — Use Pinia for shared workspace behavior
+
+- Expanded `app/stores/workspace.ts` beyond storing shared values: Pinia now derives the filtered file list, file and memo search results, account status lists, and account search results. Navigation, filter clearing, custom-folder creation, and custom-folder deletion are store actions.
+- Updated the main page to use those getters and actions. `StudentFormsWorkspace.vue` now reads the signed-in Admin role directly from the shared store instead of receiving it as a prop.
+- Search appearance and results remain the same; Pinia now computes the shared results that the UI displays. Backend student-form search remains in the page because it uses records fetched from the school API.
+- `pnpm run build` completed successfully and `git diff --check` passed. Changes are local and uncommitted/unpushed on `student-components-configured-v2`; no automated tests were run.

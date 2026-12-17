@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import type { BackendFileRecord, BackendFormField, BackendFormType, BackendStudent } from '~/types/backend'
+import { useWorkspaceStore } from '~/stores/workspace'
 
-const props = defineProps<{ mode: 'students' | 'forms'; isAdmin: boolean }>()
+const props = defineProps<{ mode: 'students' | 'forms' }>()
+const workspace = useWorkspaceStore()
+const isAdmin = computed(() => workspace.isAdmin)
 const api = useBackendApi()
 
 type LookupOption = { name: string; genderId?: number; motherTongueId?: number; religionId?: number; remarkId?: number }
@@ -70,7 +73,7 @@ async function loadStudents() {
 }
 async function deleteStudent() {
   const student = pendingDeleteStudent.value
-  if (!student || !props.isAdmin || deletingStudent.value) return
+  if (!student || !isAdmin.value || deletingStudent.value) return
   errorMessage.value = ''
   deletingStudent.value = true
   try {
@@ -267,8 +270,8 @@ onMounted(async () => {
 
     <template v-if="mode === 'students'">
       <div class="toolbar"><label><span class="sr-only">Search students</span><input v-model="search" placeholder="Search by student name or LRN" @keydown.enter="loadStudents"></label><button class="quiet-button" type="button" :disabled="loading" @click="loadStudents">Search</button><button class="quiet-button" type="button" :disabled="loading" @click="loadStudents">Refresh</button></div>
-      <div class="table-card"><div class="table-header" :class="{ 'student-table-admin': props.isAdmin }"><span>Student</span><span>LRN</span><span>Birth date</span><span>Address</span><span v-if="props.isAdmin">Actions</span></div>
-        <article v-for="student in matchingStudents" :key="student.studentId" class="table-row" :class="{ 'student-table-admin': props.isAdmin }"><span><strong>{{ student.lastName }}, {{ student.firstName }} {{ student.middleName || '' }}</strong></span><span>{{ student.lrn }}</span><span>{{ student.birthDate }}</span><span>{{ [student.barangay, student.city, student.province].filter(Boolean).join(', ') || '—' }}</span><span v-if="props.isAdmin"><button class="quiet-button delete-student-button" type="button" :disabled="loading || deletingStudent" :aria-label="`Delete ${student.firstName} ${student.lastName}`" @click="pendingDeleteStudent=student; errorMessage=''">Delete</button></span></article>
+      <div class="table-card"><div class="table-header" :class="{ 'student-table-admin': isAdmin }"><span>Student</span><span>LRN</span><span>Birth date</span><span>Address</span><span v-if="isAdmin">Actions</span></div>
+        <article v-for="student in matchingStudents" :key="student.studentId" class="table-row" :class="{ 'student-table-admin': isAdmin }"><span><strong>{{ student.lastName }}, {{ student.firstName }} {{ student.middleName || '' }}</strong></span><span>{{ student.lrn }}</span><span>{{ student.birthDate }}</span><span>{{ [student.barangay, student.city, student.province].filter(Boolean).join(', ') || '—' }}</span><span v-if="isAdmin"><button class="quiet-button delete-student-button" type="button" :disabled="loading || deletingStudent" :aria-label="`Delete ${student.firstName} ${student.lastName}`" @click="pendingDeleteStudent=student; errorMessage=''">Delete</button></span></article>
         <div v-if="!loading && !matchingStudents.length" class="empty">{{ search ? 'No students match your search.' : 'No students yet. Add a student to start building Student Forms.' }}</div>
         <div v-if="loading" class="empty">Loading students…</div>
       </div>
