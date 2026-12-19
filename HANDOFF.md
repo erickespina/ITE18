@@ -378,3 +378,37 @@ Reuse existing `form_types` and `form_fields` to define form templates; `file_de
 - Updated the main page to use those getters and actions. `StudentFormsWorkspace.vue` now reads the signed-in Admin role directly from the shared store instead of receiving it as a prop.
 - Search appearance and results remain the same; Pinia now computes the shared results that the UI displays. Backend student-form search remains in the page because it uses records fetched from the school API.
 - `pnpm run build` completed successfully and `git diff --check` passed. Changes are local and uncommitted/unpushed on `student-components-configured-v2`; no automated tests were run.
+
+### Presentation study notes — Lesson 1: Project overview
+
+- **Project:** Student School Forms File Management System. It helps school staff organize documents, find files, and manage student forms and memorandums.
+- **Show in the video:** Open All Files, demonstrate Search, then briefly open Student Forms and Calendar.
+- **Suggested introduction:** “Good day. Our project is the Student School Forms File Management System. It helps school staff organize documents, find files quickly, and manage student forms and memorandums. For the frontend, we use Vue and Nuxt to build the interface, and Pinia to manage shared data.”
+- **Practice question:** Why did your group create this system? Prepare an answer in your own words based on the school’s needs.
+
+### Presentation study notes — Lesson 2: File management
+
+- **Show:** Upload a sample document, search for it, open its folder, star it, move it to Trash, and restore it.
+- **Code:** `app/pages/index.vue` contains `uploadMany`, `saveFile`, and `openFile`. Document attachments are stored in browser IndexedDB and their metadata in localStorage.
+- **Say:** “The file manager helps staff organize documents. They can search, star, delete, and restore files. The uploaded documents and their details are stored in this browser.”
+- **Practice question:** Where are uploaded files stored, and what happens when you restore one?
+
+### Presentation study notes — Lesson 3: Pinia
+
+- **Show:** Type a sample filename into Search, then open `app/stores/workspace.ts` and point to `searchFileResults`. In `app/pages/index.vue`, show `storeToRefs(workspace)` and the search results displayed by the page.
+- **Say:** “Typing in Search updates `query`. Pinia checks the stored file details and supplies matching results to the interface. The same store also holds shared workspace values and manages folder actions.”
+- **Practice question:** What does Pinia do when someone searches for a file?
+
+### Presentation study notes — Lesson 4: UI and UX
+
+- **Show:** Toggle dark mode, point out the search field and folder buttons, and open a deletion confirmation dialog.
+- **Code:** `app/pages/index.vue` contains `toggleTheme`, the search UI, and confirmation dialogs. `app/assets/css/main.css` contains shared styling.
+- **Say:** “Clear labels, readable colors, and confirmation dialogs help people understand their actions and avoid accidental deletion.”
+- **Practice question:** Why does the app ask for confirmation before deleting a folder?
+
+### Presentation study notes — Lesson 5: Accessibility and responsive layout
+
+- **Show:** Press Ctrl+K to focus Search, use Tab to move between controls, press Escape to close a dialog, then resize the browser and open the mobile menu.
+- **Code:** `app/pages/index.vue` contains the `keyboard` handler and responsive styles. `app/assets/css/main.css` includes visible keyboard focus styles.
+- **Say:** “Keyboard controls and visible focus help users move through the interface. The layout also adapts to smaller screens.”
+- **Practice question:** How does the interface help someone using a keyboard or a phone?
